@@ -1,0 +1,9 @@
+#!/bin/sh
+# Fails the commit if Java formatting is off. Fix with: ./mvnw spotless:apply
+# Enable once per clone: git config core.hooksPath .githooks
+if [ -f ./mvnw ]; then
+  ./mvnw -q spotless:check || {
+    echo "Formatting check failed. Run ./mvnw spotless:apply and commit again."
+    exit 1
+  }
+fi

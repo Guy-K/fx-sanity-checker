@@ -1,0 +1,32 @@
+# OPTIONAL: a Claude reviewer on every pull request, alongside CodeRabbit.
+# Needs an Anthropic API key (pay-as-you-go) stored as the repo secret ANTHROPIC_API_KEY.
+# To enable: copy this file to .github/workflows/claude-review.yml.
+# Check the current inputs at https://github.com/anthropics/claude-code-action before enabling.
+name: Claude review
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    if: github.event.pull_request.draft == false && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            Review this pull request as three specialists, one after the other:
+            1. Security reviewer: follow .cursor/rules/review-security.mdc.
+            2. Test reviewer: follow .cursor/rules/review-tests.mdc, without running the build.
+            3. Quality reviewer: follow .cursor/rules/review-quality.mdc.
+            Post one summary comment with a section per specialist, and inline comments for
+            High or Must-fix findings only. Do not push commits.

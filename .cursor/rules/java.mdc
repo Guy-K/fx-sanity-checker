@@ -1,0 +1,21 @@
+---
+description: Java and Spring Boot coding standards for this project
+globs: ["**/*.java"]
+alwaysApply: false
+---
+
+# Java standards
+
+- Java 21. Prefer records for value objects and DTOs, sealed interfaces where a fixed set of types fits, and pattern-matching `switch`.
+- Formatting is google-java-format via Spotless. Don't hand-format against it; run `./mvnw spotless:apply` after edits.
+- Money and FX rates are `BigDecimal`, never `double` or `float`. Divide with `MathContext.DECIMAL64`; set scale and `RoundingMode.HALF_EVEN` explicitly. Compare with `compareTo`, not `equals`.
+- Time comes from an injected `java.time.Clock`. Never call `Instant.now()` or `LocalDate.now()` without a clock.
+- Currencies are `java.util.Currency`; parse input case-insensitively, reject unknown codes.
+- Immutability: final fields, defensive copies of collections (`List.copyOf`, `Map.copyOf`).
+- Constructor injection only; no field injection, no `@Autowired` on fields.
+- `Optional` only as a return type, never as a parameter or field.
+- Package layout: `domain` (pure Java, no Spring imports), `rates` (outbound client), `api` (controllers, request/response records, exception handler), `config`.
+- Exceptions: specific domain exceptions; map them to `ProblemDetail` in one `@RestControllerAdvice`.
+- Logging with SLF4J; no `System.out`; never log full request bodies.
+- Keep classes and methods small; name things after the FX domain (pair, bid, ask, mid, spread, reference rate).
+- No Lombok.

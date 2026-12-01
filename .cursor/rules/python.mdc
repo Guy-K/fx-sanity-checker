@@ -1,0 +1,14 @@
+---
+description: Python standards for the analysis script
+globs: ["analysis/**/*.py"]
+alwaysApply: false
+---
+
+# Python standards
+
+- Python 3.12, standard library only for runtime code (`urllib`, `json`, `statistics`, `argparse`, `math`).
+- `ruff` for linting and formatting: run `ruff check analysis` and `ruff format analysis`.
+- Type hints on all functions; dataclasses for structured data.
+- Separate fetching, calculation and output into different functions.
+- Use `Decimal` or plain floats consistently; for log returns, floats are fine.
+- Set a timeout on every HTTP request; handle errors with a clear message and non-zero exit code.

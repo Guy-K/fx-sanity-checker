@@ -1,0 +1,17 @@
+---
+description: Testing standards for Java and Python tests in this project
+globs: ["src/test/**", "analysis/tests/**"]
+alwaysApply: false
+---
+
+# Testing standards
+
+- Write tests before implementation for domain logic; list the test cases first.
+- JUnit 5 with AssertJ assertions. Use `@ParameterizedTest` for rule tables and thresholds.
+- Name tests after behaviour, e.g. `check_whenAskBelowBid_failsWithCrossedOrLocked`, or use `@DisplayName`.
+- Test each threshold on both sides: just inside (passes) and just outside (fails).
+- Use a fixed `Clock` (`Clock.fixed(...)`) for anything time-based.
+- No network in tests. Outbound HTTP: `MockRestServiceServer` with JSON fixtures in `src/test/resources`. Controllers: `@WebMvcTest` with the provider mocked.
+- Assert on meaningful values (codes, statuses, amounts), not just "not null".
+- Gates: JaCoCo 80% lines and 70% branches; PIT mutation score at least 70% on `domain`. When a mutant survives, add a test that kills it; don't weaken the gate.
+- Python: `pytest`, fixtures from files, keep maths functions free of I/O so they test directly.

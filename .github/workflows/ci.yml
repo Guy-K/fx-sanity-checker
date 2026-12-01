@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  java:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Build, tests and quality gates (format, coverage, SpotBugs)
+        run: ./mvnw -B -ntp verify
+
+      - name: Mutation testing (domain)
+        run: |
+          if [ -d src/main/java/io/github/guyk/fxcheck/domain ]; then
+            ./mvnw -B -ntp org.pitest:pitest-maven:mutationCoverage
+          else
+            echo "No domain package yet; skipping PIT."
+          fi
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-reports
+          path: |
+            target/site/jacoco/
+            target/pit-reports/
+            target/spotbugsXml.xml
+          if-no-files-found: ignore
+
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Lint, format check and tests
+        run: |
+          if [ -d analysis ]; then
+            pip install ruff pytest
+            ruff check analysis
+            ruff format --check analysis
+            pytest analysis
+          else
+            echo "No analysis/ folder yet; skipping."
+          fi

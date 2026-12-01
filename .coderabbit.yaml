@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit AI review settings. Public repos are free; with fewer than 10 stars,
+# trigger a review by commenting "@coderabbitai review" on the pull request.
+language: en-GB
+reviews:
+  profile: assertive
+  high_level_summary: true
+  request_changes_workflow: false
+  auto_review:
+    enabled: true
+    drafts: false
+  path_instructions:
+    - path: "src/main/java/**/domain/**"
+      instructions: >-
+        Pure domain code: no Spring, web or HTTP imports. FX rates and prices must be BigDecimal
+        with explicit MathContext, scale and RoundingMode.HALF_EVEN; compare with compareTo.
+        Time only from an injected Clock. Check rule thresholds and edge cases against docs/PLAN.md.
+    - path: "src/main/java/**"
+      instructions: >-
+        Review for security (input validation, SSRF, information leakage in errors and logs,
+        missing timeouts), correctness and readability. Errors must be RFC 9457 ProblemDetail
+        without internal detail. Flag any suppressions or weakened quality gates.
+    - path: "src/test/**"
+      instructions: >-
+        Check that tests cover both sides of every threshold, use a fixed Clock, make no network
+        calls and assert on meaningful values. Point out missing edge cases.
+    - path: "analysis/**/*.py"
+      instructions: >-
+        Standard library only at runtime, type hints, timeouts on HTTP calls, maths kept free of I/O.
+    - path: "pom.xml"
+      instructions: >-
+        Flag new dependencies, SNAPSHOT or milestone versions, and any lowered threshold or new
+        exclusion in Spotless, JaCoCo, SpotBugs or PIT.
+chat:
+  auto_reply: true
