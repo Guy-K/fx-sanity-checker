@@ -179,6 +179,16 @@ class FrankfurterRateProviderTest {
   }
 
   @Test
+  void latest_whenTheRateBookIsEmpty_throwsUnavailableAndDoesNotCache() {
+    respond(EUR, "{\"base\":\"EUR\",\"date\":\"2026-12-01\",\"rates\":{}}");
+    expect(EUR, FIXTURE);
+
+    assertUnavailable(() -> provider.latest(EUR));
+    assertThat(provider.latest(EUR).base()).isEqualTo(EUR);
+    server.verify();
+  }
+
+  @Test
   void latest_whenARateValueIsMissing_throwsUnavailable() {
     respond(EUR, "{\"base\":\"EUR\",\"date\":\"2026-12-01\",\"rates\":{\"USD\":null}}");
 

@@ -75,7 +75,11 @@ public final class FrankfurterRateProvider implements ReferenceRateProvider {
   }
 
   private static ReferenceRates toRates(Currency requested, FrankfurterLatestResponse body) {
-    if (body == null || body.base() == null || body.date() == null || body.rates() == null) {
+    if (body == null
+        || body.base() == null
+        || body.date() == null
+        || body.rates() == null
+        || body.rates().isEmpty()) {
       throw new ReferenceRatesUnavailableException(UNAVAILABLE);
     }
     Currency base = currency(body.base());
