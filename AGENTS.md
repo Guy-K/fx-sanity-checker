@@ -1,6 +1,6 @@
 # Agent instructions: FX Rate Sanity Checker
 
-Java 21, Spring Boot 4.x, Maven wrapper. Package root `io.github.guyk.fxcheck`. The plan is `docs/PLAN.md`; it is the source of truth.
+Java 25, Spring Boot 4.x, Maven wrapper. Package root `io.github.guyk.fxcheck`. The plan is `docs/PLAN.md`; it is the source of truth.
 
 ## How to work
 
