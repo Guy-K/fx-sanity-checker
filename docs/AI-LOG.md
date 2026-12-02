@@ -108,6 +108,11 @@ How the Cursor agent and the AI reviewers were used on each milestone. The agent
 - Two callers can miss the cache together and both call Frankfurter. I left that race. The map is a `ConcurrentHashMap` and the cached value is immutable.
 - Exactly 15 minutes is a miss. If you wanted the entry to survive that instant, the comparison would change and the expiry test would move.
 
+**CodeRabbit on the PR**
+
+- Accepted: an empty `"rates": {}` book passed the null check, `ReferenceRates` accepted it, and `latest` cached it for 15 minutes. Every later cross rate then threw `UnknownCurrencyException` until the entry expired. `toRates` now rejects an empty map with `ReferenceRatesUnavailableException` before the cache write. The test returns an empty book and then the fixture, and the second call hits Frankfurter again.
+- Left: plain `http` is still allowed, alongside `https`. The default and `application.yaml` are `https`. `http://localhost` is there so a local stub can be configured. The currency argument still cannot choose the host. CodeRabbit marked this trivial. Forcing https would reject that stub.
+
 ## Takeaways (for the interview)
 
 - Where the agent saved the most time:
