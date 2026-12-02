@@ -142,6 +142,14 @@ How the Cursor agent and the AI reviewers were used on each milestone. The agent
 - A negative `fxcheck.policy.max-spread-bps` still binds. M2 left negative limits alone. It would warn on every positive spread.
 - The five-second future allowance is still not a policy field.
 
+**CodeRabbit on the PR, and what I changed**
+
+- Accepted: `bid` and `ask` only had `@NotNull`. Jackson 3 (3.1.8) parses a short token such as `1e-1000000000` as a `BigDecimal` of that scale. Its 100_000 scale check runs only when a decimal is converted to a `BigInteger`, and `USE_BIG_DECIMAL_FOR_FLOATS` never does that conversion. `QuoteChecker` then aligns the two prices with `add` and `subtract` before `DECIMAL64`. `@BoundedScale` rejects an absolute scale above 16 on the request record, so the checker never sees it. 16 still allows a normal FX price with trailing zeros (`1.0841000000000000`). Zero and negative prices are still 200 `FAIL` / `NON_POSITIVE_PRICE`, including `0.00` and `-1.5`. `1e16` is accepted and the check runs. `1e-17`, `1e17`, `1e-1000000000` and `1e1000000000` are 400 field errors, and the provider is not called.
+- Accepted: `handleExceptionInternal` built a new response and dropped Spring's headers. 405 now keeps `Allow` (the test requires `GET`) and 415 keeps `Accept`. The body is still `application/problem+json`.
+- Accepted, trivial: the seven sanitising cases in `ApiExceptionHandlerTest` are one parameterised table, including null. The valid domain message stays its own test.
+- Left: two requests can still miss the cache together and both call Frankfurter. M3 recorded that race. Coalescing the refresh is a change to the provider, and each call still has the 2 s connect and 5 s read timeouts. I did not add a lock in this pass.
+- After this follow-up: `./mvnw spotless:apply` then `./mvnw -B verify`. 213 tests, JaCoCo lines 391/396 and branches 135/142, SpotBugs 0 bugs. Domain types did not change, so I did not re-run PIT.
+
 ## Takeaways (for the interview)
 
 - Where the agent saved the most time:
