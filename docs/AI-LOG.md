@@ -73,10 +73,11 @@ How the Cursor agent and the AI reviewers were used on each milestone. The agent
 
 **CodeRabbit on the PR, and what I changed**
 
-- Accepted: a negative stored rate makes deviation negative, so `> 100` never fires and a bad quote can PASS. Zero divides and throws `ArithmeticException`. The constructor now rejects a zero or negative rate with `InvalidReferenceRateException`. A positive rate can still round to scale-6 zero (`0.0000004` becomes `0.000000`); `check` then skips deviation and leaves it null instead of throwing. No new finding code, because the rules table has none for this.
+- Accepted: a negative stored rate makes deviation negative, so `> 100` never fires and a bad quote can PASS. Zero divides and throws `ArithmeticException`. The constructor now rejects a zero or negative rate with `InvalidReferenceRateException`. A follow-up review pointed out that skipping deviation when a positive rate rounds to scale-6 zero (`0.0000004`) lets a quote of about 1.10 PASS. `crossRate` now throws the same exception when the scaled result is not positive, including a reciprocal of `2000000`. `0.0000006` still returns `0.000001`. I did not add a finding code; the rules table has none for this.
 - Left: `crossRate(base, base)` still throws. The plan's formula looks up `rates[to]` when `from` is the base, and the base is not in the map. I removed the javadoc line that said the base rate is 1, which was what suggested returning one.
 - Left: mid, spread and deviation stay on `MathContext.DECIMAL64`, whose rounding mode is already half-even. The plan fixes scale 6 only for the cross rate. Rounding the mid before the threshold comparison would move the exact 20 bps and 100 bps cases.
-- After that change: `./mvnw -B verify` 113 tests, domain lines 158/158, branches 56/57, SpotBugs 0. PIT 50/50 killed. The missed branch is still the synthetic default on the severity switch.
+- Left: a missing currency still throws `UnknownCurrencyException` out of `check`. The plan says an unknown currency throws a domain exception, so it does not become a finding.
+- After the follow-up: `./mvnw -B verify` 113 tests, domain lines 162/162, branches 56/57, SpotBugs 0. PIT 50/50 killed. The missed branch is still the synthetic default on the severity switch.
 
 ## Takeaways (for the interview)
 
