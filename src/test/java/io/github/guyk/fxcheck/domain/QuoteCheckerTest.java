@@ -199,18 +199,12 @@ class QuoteCheckerTest {
   }
 
   @Test
-  void check_whenTheReferenceRoundsToZero_skipsDeviationInsteadOfThrowing() {
+  void check_whenTheReferenceRoundsToZero_doesNotPassWithDeviationUnchecked() {
     ReferenceRates tiny = new ReferenceRates(EUR, TODAY, Map.of(USD, new BigDecimal("0.0000004")));
-    Quote quote = quote("0.0000003996", "0.0000004004", NOW);
 
-    QuoteCheckResult result = checker().check(quote, tiny);
-
-    assertThat(result.status()).isEqualTo(Status.PASS);
-    assertThat(result.findings()).isEmpty();
-    assertThat(result.referenceRate()).isEqualTo(new BigDecimal("0.000000"));
-    assertThat(result.deviationBps()).isNull();
-    assertThat(result.mid()).isEqualByComparingTo("0.0000004");
-    assertThat(result.spreadBps()).isEqualByComparingTo("20");
+    assertThatThrownBy(() -> checker().check(quote("1.0999", "1.1001", NOW), tiny))
+        .isInstanceOf(InvalidReferenceRateException.class)
+        .hasMessage("Reference rate for EUR/USD rounds to zero");
   }
 
   @Test

@@ -129,10 +129,21 @@ class ReferenceRatesTest {
   }
 
   @Test
-  void crossRate_roundsATinyPositiveRateToZero() {
-    ReferenceRates rates = rates(Map.of(USD, new BigDecimal("0.0000004")));
+  void crossRate_rejectsARateThatRoundsToZero() {
+    ReferenceRates tiny = rates(Map.of(USD, new BigDecimal("0.0000004")));
+    ReferenceRates half = rates(Map.of(USD, new BigDecimal("0.0000005")));
+    ReferenceRates stillPositive = rates(Map.of(USD, new BigDecimal("0.0000006")));
+    ReferenceRates huge = rates(Map.of(USD, new BigDecimal("2000000")));
 
-    assertThat(rates.crossRate(EUR, USD)).isEqualTo(new BigDecimal("0.000000"));
+    assertThatThrownBy(() -> tiny.crossRate(EUR, USD))
+        .isInstanceOf(InvalidReferenceRateException.class)
+        .hasMessage("Reference rate for EUR/USD rounds to zero");
+    assertThatThrownBy(() -> half.crossRate(EUR, USD))
+        .isInstanceOf(InvalidReferenceRateException.class);
+    assertThat(stillPositive.crossRate(EUR, USD)).isEqualTo(new BigDecimal("0.000001"));
+    assertThatThrownBy(() -> huge.crossRate(USD, EUR))
+        .isInstanceOf(InvalidReferenceRateException.class)
+        .hasMessage("Reference rate for USD/EUR rounds to zero");
   }
 
   @Test

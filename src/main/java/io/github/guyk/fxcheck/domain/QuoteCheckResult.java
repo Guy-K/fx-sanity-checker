@@ -6,8 +6,7 @@ import java.util.Objects;
 
 /**
  * Outcome of a quote check. Mid, the reference rate, spread and deviation are null when bid or ask
- * is not positive. Deviation is also null when the reference rate rounds to zero, because dividing
- * by it is undefined.
+ * is not positive, because those ratios are not meaningful then.
  */
 public record QuoteCheckResult(
     Status status,
