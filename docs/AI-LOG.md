@@ -105,7 +105,7 @@ How the Cursor agent and the AI reviewers were used on each milestone. The agent
 - v1 is deprecated. The live response sent `Deprecation` and `Link: <https://api.frankfurter.dev/v2/rates>; rel="successor-version"`. frankfurter.dev now documents v2. `GET /v2/rates` is a different shape and includes non-ISO quotes such as `AAVE` and `ADA`, which `Currency.getInstance` rejects, so I did not switch. `GET /v2/providers/ecb/rates?base=EUR` on the same day was the ECB book for 2026-12-01 plus a row for EUR itself. Staying on `/v1/latest` matches the plan, the fixture, and your sample. Worth deciding before v1 is removed.
 - The exception's cause can still hold the upstream body inside `RestClientException`. M4 must not copy `getCause().getMessage()` into the `ProblemDetail`. I did not log the failure, because that message would land in the log. M5 is the logging milestone.
 - The timeout test reads the private `readTimeout` and `httpClient` fields of `JdkClientHttpRequestFactory`. There is no getter. A Spring rename would break the test, not the timeout.
-- Two callers can miss the cache together and both call Frankfurter. I left that race. The map is a `ConcurrentHashMap` and the cached value is immutable.
+- Two callers can miss the cache together and both call Frankfurter. A slower call that started first can also overwrite a newer book and move that entry's expiry backwards. I left that race. The map is a `ConcurrentHashMap` and the cached value is immutable.
 - Exactly 15 minutes is a miss. If you wanted the entry to survive that instant, the comparison would change and the expiry test would move.
 
 **CodeRabbit on the PR**
@@ -114,6 +114,7 @@ How the Cursor agent and the AI reviewers were used on each milestone. The agent
 - Left: plain `http` is still allowed, alongside `https`. The default and `application.yaml` are `https`. `http://localhost` is there so a local stub can be configured. The currency argument still cannot choose the host. CodeRabbit marked this trivial, and repeated it on the follow-up. Forcing https would reject that stub.
 - Accepted on the follow-up: the unknown-base test used `"rates": {}`, so the new empty-book check failed it before `currency("XYZ")` ran. The body now has a real USD rate and the same unknown base.
 - Left on the follow-up: the exception cause can still be the Spring exception, which may contain the upstream body. The message itself does not. No caller logs that chain or copies it into a response yet. M4 must keep it out of `ProblemDetail`. I did not drop the cause.
+- Left on the third pass: the HTTP point again, this time marked minor. The same pass also said a missing or expired key is not marked in flight, so concurrent callers each hit Frankfurter, and an earlier slower refresh can replace a later one and move the expiry backwards. I left both. The plan asks for a small in-memory map, and nothing else calls the provider yet.
 
 ## Takeaways (for the interview)
 
