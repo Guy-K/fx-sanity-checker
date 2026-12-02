@@ -1,0 +1,15 @@
+[project]
+name = "fx-anomalies"
+version = "0.0.1"
+description = "Flag unusual daily moves in an FX pair's ECB reference rates."
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
