@@ -111,7 +111,7 @@ curl -s -i 'http://localhost:8080/api/v1/rates/latest?base=QQQ'
 }
 ```
 
-Validation failures include `errors`. A malformed body does not: the detail is `The request body could not be read`. A currency that is known but missing from the euro book is 400 with `No reference rate for …`. When Frankfurter cannot be reached, the status is 502 and the detail is `Reference rates are unavailable`.
+Validation failures include `errors`. A malformed body does not: the detail is `The request body could not be read`. A cross, and a quote whose bid and ask are both positive, look the pair up in the euro book. A known currency missing from that book is then 400 with `No reference rate for …`. A zero or negative price skips that lookup and stays the 200 `FAIL` above. When Frankfurter cannot be reached, the status is 502 and the detail is `Reference rates are unavailable`.
 
 Health, and nothing else under Actuator:
 
