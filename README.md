@@ -20,7 +20,31 @@ Requires Java 25.
 
 ## Try it
 
-<!-- M4: curl examples go here -->
+Start the service with `./mvnw spring-boot:run` (port 8080). Reference rates come from Frankfurter, so these calls need the network. The build does not.
+
+```bash
+curl -s 'http://localhost:8080/api/v1/rates/latest?base=EUR'
+
+curl -s 'http://localhost:8080/api/v1/rates/cross?from=GBP&to=JPY'
+
+curl -s -X POST http://localhost:8080/api/v1/quotes/check \
+  -H 'content-type: application/json' \
+  -d '{"pair":"EURUSD","bid":1.0841,"ask":1.0843,"timestamp":"2026-12-02T10:15:30Z"}'
+```
+
+Use a timestamp from the last five minutes. An older one is `WARN` with `STALE_QUOTE`. The cross rate and the quote check both go through the euro book. ECB rates are published once per working day, so this is a sanity check, not a live price.
+
+A bad currency is a problem detail:
+
+```bash
+curl -s -i 'http://localhost:8080/api/v1/rates/latest?base=QQQ'
+```
+
+Health, and nothing else under Actuator:
+
+```bash
+curl -s http://localhost:8080/actuator/health
+```
 
 ## Quality gates
 
