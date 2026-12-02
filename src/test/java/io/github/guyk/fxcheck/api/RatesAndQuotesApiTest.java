@@ -217,9 +217,23 @@ class RatesAndQuotesApiTest {
 
   static Stream<Arguments> quoteAges() {
     return Stream.of(
+        Arguments.of(
+            "one nanosecond inside five seconds", "2026-12-02T10:15:34.999999999Z", "PASS", null),
         Arguments.of("five seconds ahead", "2026-12-02T10:15:35Z", "PASS", null),
+        Arguments.of(
+            "one nanosecond past five seconds",
+            "2026-12-02T10:15:35.000000001Z",
+            "FAIL",
+            "FUTURE_QUOTE"),
         Arguments.of("six seconds ahead", "2026-12-02T10:15:36Z", "FAIL", "FUTURE_QUOTE"),
+        Arguments.of(
+            "one nanosecond inside five minutes", "2026-12-02T10:10:30.000000001Z", "PASS", null),
         Arguments.of("five minutes old", "2026-12-02T10:10:30Z", "PASS", null),
+        Arguments.of(
+            "one nanosecond past five minutes",
+            "2026-12-02T10:10:29.999999999Z",
+            "WARN",
+            "STALE_QUOTE"),
         Arguments.of("six minutes old", "2026-12-02T10:09:30Z", "WARN", "STALE_QUOTE"));
   }
 

@@ -157,6 +157,7 @@ How the Cursor agent and the AI reviewers were used on each milestone. The agent
 - Left: the two quality nits. This session did not have their text, so I did not guess at them.
 - The negative-bound gap and the timestamp/currency holes are the concrete reviewer catches for the interview. The suite was green while a negative spread limit would warn on every quote, and while a future or stale quote had never been sent through the controller.
 - After this pass: `./mvnw spotless:apply` then `./mvnw -B verify`. 225 tests, JaCoCo lines 399/404 and branches 139/146, SpotBugs 0 bugs. Domain types did not change, so I did not re-run PIT.
+- CodeRabbit on that push repeated the cache-miss race. Left again, for the same reason as the previous pass. It also asked for one nanosecond either side of the five-second and five-minute limits, because a quote six seconds or six minutes away would still fail if the age were truncated to a whole second or minute. Those four timestamps are now in the same table, beside the exact limits. `./mvnw -B verify` stayed green: 229 tests.
 
 ## Takeaways (for the interview)
 
