@@ -159,6 +159,47 @@ How the Cursor agent and the AI reviewers were used on each milestone. The agent
 - After this pass: `./mvnw spotless:apply` then `./mvnw -B verify`. 225 tests, JaCoCo lines 399/404 and branches 139/146, SpotBugs 0 bugs. Domain types did not change, so I did not re-run PIT.
 - CodeRabbit on that push repeated the cache-miss race. Left again, for the same reason as the previous pass. It also asked for one nanosecond either side of the five-second and five-minute limits, because a quote six seconds or six minutes away would still fail if the age were truncated to a whole second or minute. Those four timestamps are now in the same table, beside the exact limits. `./mvnw -B verify` stayed green: 229 tests.
 
+### M6 draft
+
+**What I did**
+
+- Curled `https://api.frankfurter.dev/v1/2026-09-03..2026-12-02?base=EUR&symbols=GBP` once, at 17:37 GMT on 2 Dec 2026. The body is `analysis/tests/fixtures/eurgbp-2026-09-03-2026-12-02.json` (1948 bytes, no trailing newline): base EUR, 65 published GBP rates, 0.86055 on 2026-09-03 through 0.83385 on 2026-12-02. Tests read that file. `urllib.request.urlopen` is replaced for the whole module, so the suite does not call Frankfurter.
+- Tests first. `pytest analysis` failed collection with `ModuleNotFoundError: No module named 'fx_anomalies'` before the script existed. The script came after. 69 tests.
+- `analysis/fx_anomalies.py`, standard library only. `fetch_body` does the HTTP call, `daily_moves` and `select_anomalies` are the maths, `format_report` is the text. `parse_series` turns the JSON into observations, which is how the fixture is scored with no I/O. `python -m fx_anomalies --pair EURGBP --days 90` from `analysis/`, or from the repo root with `PYTHONPATH=analysis`.
+- Lookback is calendar days ending on the UTC date. `--days 90` on 2026-12-02 requests `2026-09-03..2026-12-02`. The host is the constant `https://api.frankfurter.dev/v1`. The pair is upper-cased, accepted as `EURGBP` or `EUR/GBP`, and only then fills `base` and `symbols`. The 30 codes are the v1 list from `GET /v1/currencies` the same day. Anything else, including `QQQ` and a real ISO code Frankfurter does not publish (`AED`), is rejected before a request. Same currency is rejected too.
+- Timeout is 5 seconds on the urllib call. The body is capped at 1,000,000 bytes. A failure prints one fixed sentence and exits 1. The sentence does not include the upstream body, the reason phrase, or the socket error. argparse errors exit 2.
+- The log return is `ln(rate / previous published rate)`. There is no Saturday row, so the Monday 7 Sep return is `ln(0.85894 / 0.85898)`, using Friday. The z-score is the sample mean and sample standard deviation (`statistics.stdev`, n−1) of those returns, and the day itself is inside that sample. A day is printed only when `|z| > threshold`. The default threshold is 3.
+- On this window the largest move is 2026-11-19, log return 0.0034877275857740286, z 2.305978935053046. The default run prints `no unusual moves` and exits 0. `--threshold 2` prints 2026-10-02 (z −2.0266126271291123) and 2026-11-19, in that order. A threshold equal to that z prints nothing.
+- The threshold edges that are not in the fixture are synthetic. Four returns `0, 0, 0, ln(2)` have sample z 1.5. Population standard deviation would make that `sqrt(3)`, about 1.732, and the test would fail. Exactly 1.5 is not flagged; 1.5 minus 1e−12 is. Eleven returns of which ten are zero and the last is a jump have z `10/sqrt(11)`, about 3.015, and are flagged at 3. Ten returns have z `9/sqrt(10)`, about 2.846, and are not. A flat series has z 0, including at threshold 0. Fewer than three observations is not scored.
+- `analysis/pyproject.toml` sets the pytest path and ruff (E, F, I, UP, B, Python 3.12). There is no runtime dependency. `ruff check analysis`, `ruff format --check analysis` and `pytest analysis` passed: 69 tests. Ruff 0.17.6 and pytest 9.2.0 are what `pip install ruff pytest` resolved on this machine. CI installs them the same way. They are not pinned, because the plan's pyproject is the settings and CI does not install from it.
+- After the suite, one live run of the same command printed the same lines as the fixture tests for thresholds 3, 2 and 2.3. `EUREUR` exited 1 with `Currencies in a pair must differ`. `EURQQQ` exited 1 with `Unknown currency: QQQ`. Neither of those built a request.
+
+**Decisions**
+
+- Stayed on v1. That is the base URL in the plan and in the Java client. The response carried `Deprecation` and `Link: <https://api.frankfurter.dev/v2/rates>; rel="successor-version"`. v2's series is a list of `{date, base, quote, rate}`, and on this day it is not the same book: v1 has GBP 0.83385 for 2026-12-02 on `/v1/latest`, on `/v1/2026-12-02`, and in the series. v2's row for that day is 0.83471. I did not switch.
+- A calm window exits 0. Exit 1 means the pair, the book, or the call failed. I did not make a flagged day into a failing exit.
+- `--days` is `end - days`, inclusive of both ends, on the UTC calendar. Not the machine's local zone.
+- Days have to be a whole number from 1 to 99999. The 1,000,000 byte cap is what actually bounds a long history. 99999 only rejects a pathological integer before the date arithmetic.
+- An `amount` other than 1 is rejected. Scaling every rate by the same amount would leave the log returns unchanged, but it would not be the unit book the rest of the tool uses.
+- urllib has one timeout. Five seconds covers connect and read. The Java client splits that into 2 seconds connect and 5 seconds read.
+- `.gitignore` now skips `__pycache__/`, `.pytest_cache/` and `.ruff_cache/`. Those are local tool output. The fixture and the script are not ignored.
+
+**Doubts**
+
+- v1 and v2 disagree on a day both claim to have published. The script needs a new parser when v1 goes, and the z-scores will move if the rates do. Same open question as M3.
+- The z-score includes the outlier, so one shock is pulled toward the middle and 3 is a high bar. This 90-day EURGBP window flags nothing at the default. A leave-one-out z would be a different number. The 1.5 case is the lock for the definition I used.
+- A Monday return covers the weekend. I did not divide by the number of calendar days.
+- Exit 0 when a day is flagged is wrong if you want the script to fail a check. It is the right exit if a quiet window is a successful run.
+- The currency list will go stale when Frankfurter adds a code. The script will refuse it instead of requesting it. Java still accepts any ISO 4217 code and lets Frankfurter fail later.
+- `python -m fx_anomalies` only works when `analysis/` is on the path. The README does not say so yet. That is M7.
+- I did not re-run `./mvnw verify`. No Java source changed.
+- The pull request opened with no CI run, and an empty commit only started CodeQL. `java` stayed "Expected", which is the required check, so the pull request could not merge. I added `workflow_dispatch` to `.github/workflows/ci.yml` so that workflow can be started by hand on this branch. That is a change the plan did not list. You asked for it after the event was dropped.
+
+**Quality review**
+
+- Accepted the nit: `parse_series` checked for two observations on one date after `json.loads`. Object keys are unique, and a key that parses is one calendar day, so that check could not run. It is gone. `daily_moves` still rejects a duplicate date, because it takes a list. `ruff check`, `ruff format --check` and `pytest analysis` were run again.
+- CodeRabbit on the pull request, three comments, all three changed. `b"\xff"` used to raise `UnicodeDecodeError` from `json.loads` and print a traceback; it is now the same "not valid JSON" message and exit 1. A reset or `IncompleteRead` during the body read is "could not be read", and the timeout and HTTP-status messages are unchanged. The default client no longer follows a 301, 302, 303, 307 or 308: the handler raises before a second request and before reading the redirect body, including a redirect that stays on `api.frankfurter.dev`. Tests still do not open a socket. `pytest analysis` is 82 tests. `./mvnw -B spotless:apply verify` passed; no Java source changed.
+
 ## Takeaways (for the interview)
 
 - Where the agent saved the most time:
