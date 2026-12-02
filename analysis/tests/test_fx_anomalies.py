@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import email.message
+import http.client
 import io
 import json
 import math
@@ -13,6 +15,7 @@ from typing import Any
 
 import pytest
 
+import fx_anomalies
 from fx_anomalies import (
     DEFAULT_THRESHOLD,
     FRANKFURTER_BASE_URL,
@@ -41,6 +44,7 @@ EXPECTED_URL = (
     "https://api.frankfurter.dev/v1/2026-09-03..2026-12-02?base=EUR&symbols=GBP"
 )
 PAIR = "EURGBP"
+_build_opener = getattr(fx_anomalies, "_frankfurter_opener", None)
 
 
 @pytest.fixture(autouse=True)
@@ -49,6 +53,8 @@ def no_network(monkeypatch: pytest.MonkeyPatch) -> None:
         raise AssertionError("tests must not call the network")
 
     monkeypatch.setattr(urllib.request, "urlopen", forbid)
+    if _build_opener is not None:
+        monkeypatch.setattr(fx_anomalies, "_frankfurter_opener", forbid)
 
 
 class FakeResponse:
@@ -198,6 +204,7 @@ def test_shuffled_fixture_dates_come_back_in_order() -> None:
     ("body", "message"),
     [
         (b"not-json", "not valid JSON"),
+        (b"\xff", "not valid JSON"),
         (b"[]", "unexpected shape"),
         (b"", "not valid JSON"),
         (eur_book({"2026-09-03": 0.86}, base="USD"), "different base"),
@@ -423,6 +430,38 @@ def test_fetch_wrapped_timeout_has_the_same_message() -> None:
         fetch_body(EXPECTED_URL, opener=opener)
 
 
+def _response_that_raises(error: Exception) -> Any:
+    class Broken(FakeResponse):
+        def read(self, size: int = -1) -> bytes:
+            raise error
+
+    def opener(request: urllib.request.Request, timeout: float) -> Broken:
+        return Broken(b"")
+
+    return opener
+
+
+def test_fetch_turns_a_reset_during_read_into_a_series_error() -> None:
+    opener = _response_that_raises(ConnectionResetError("reset secret"))
+    with pytest.raises(SeriesError, match="could not be read") as caught:
+        fetch_body(EXPECTED_URL, opener=opener)
+    assert "secret" not in str(caught.value)
+
+
+def test_fetch_turns_a_truncated_body_into_a_series_error() -> None:
+    opener = _response_that_raises(http.client.IncompleteRead(b"secret-bytes"))
+    with pytest.raises(SeriesError, match="could not be read") as caught:
+        fetch_body(EXPECTED_URL, opener=opener)
+    assert "secret-bytes" not in str(caught.value)
+
+
+def test_fetch_read_timeout_keeps_the_timeout_message() -> None:
+    opener = _response_that_raises(TimeoutError("timed out mid-body"))
+    with pytest.raises(SeriesError, match="did not respond in time") as caught:
+        fetch_body(EXPECTED_URL, opener=opener)
+    assert "mid-body" not in str(caught.value)
+
+
 def test_fetch_unreachable_omits_the_socket_error() -> None:
     def opener(request: urllib.request.Request, timeout: float) -> FakeResponse:
         raise urllib.error.URLError(OSError("Name or service not known"))
@@ -487,6 +526,133 @@ def test_main_rejects_a_bad_pair_without_fetching() -> None:
     code = main(["--pair", "EUREUR", "--days", "90"], opener=opener, stderr=stderr)
     assert code == 1
     assert stderr.getvalue() == "Currencies in a pair must differ\n"
+
+
+def _refuse_redirect(code: int, location: str) -> None:
+    assert _build_opener is not None
+    opener = _build_opener()
+    handlers = [
+        handler
+        for handler in opener.handlers
+        if isinstance(handler, urllib.request.HTTPRedirectHandler)
+    ]
+    assert len(handlers) == 1
+    handler = handlers[0]
+    followed = False
+
+    class Parent:
+        def open(self, *args: object, **kwargs: object) -> None:
+            nonlocal followed
+            followed = True
+            raise AssertionError("redirect was followed")
+
+    class Body:
+        def read(self, size: int = -1) -> bytes:
+            raise AssertionError("redirect body was read")
+
+        def close(self) -> None:
+            raise AssertionError("redirect body was closed")
+
+    handler.parent = Parent()
+    headers = email.message.EmailMessage()
+    headers["Location"] = location
+    refuse = getattr(handler, f"http_error_{code}")
+    with pytest.raises(SeriesError, match="redirected") as caught:
+        refuse(
+            urllib.request.Request(EXPECTED_URL),
+            Body(),
+            code,
+            "Found",
+            headers,
+        )
+    assert followed is False
+    assert location not in str(caught.value)
+
+
+@pytest.mark.parametrize(
+    "location",
+    [
+        "https://example.com/collect",
+        "https://api.frankfurter.dev/v2/rates",
+    ],
+)
+def test_redirect_is_refused_before_a_second_request(location: str) -> None:
+    _refuse_redirect(302, location)
+
+
+@pytest.mark.parametrize("code", [301, 303, 307, 308])
+def test_every_redirect_status_is_refused(code: int) -> None:
+    _refuse_redirect(code, "https://example.com/collect")
+
+
+def test_fetch_uses_the_client_that_refuses_redirects(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert _build_opener is not None
+    seen: dict[str, Any] = {}
+
+    def build() -> Any:
+        opener = _build_opener()
+        seen["opener"] = opener
+
+        def open_url(
+            request: urllib.request.Request,
+            data: object = None,
+            timeout: float | None = None,
+        ) -> FakeResponse:
+            seen["url"] = request.full_url
+            seen["timeout"] = timeout
+            return FakeResponse(FIXTURE_BYTES)
+
+        opener.open = open_url
+        return opener
+
+    monkeypatch.setattr(fx_anomalies, "_frankfurter_opener", build)
+    assert fetch_body(EXPECTED_URL) == FIXTURE_BYTES
+    assert seen["url"] == EXPECTED_URL
+    assert seen["timeout"] == TIMEOUT_SECONDS
+    handlers = [
+        handler
+        for handler in seen["opener"].handlers
+        if isinstance(handler, urllib.request.HTTPRedirectHandler)
+    ]
+    assert len(handlers) == 1
+    assert type(handlers[0]) is not urllib.request.HTTPRedirectHandler
+
+
+def test_main_rejects_a_body_that_is_not_utf8() -> None:
+    stdout = io.StringIO()
+    stderr = io.StringIO()
+    code = main(
+        ["--pair", "EURGBP", "--days", "90"],
+        opener=lambda request, timeout: FakeResponse(b"\xff"),
+        today=END,
+        stdout=stdout,
+        stderr=stderr,
+    )
+    assert code == 1
+    assert stdout.getvalue() == ""
+    assert stderr.getvalue() == "Frankfurter returned data that is not valid JSON.\n"
+    assert "UnicodeDecodeError" not in stderr.getvalue()
+
+
+def test_main_rejects_a_read_failure_without_a_traceback() -> None:
+    stdout = io.StringIO()
+    stderr = io.StringIO()
+    code = main(
+        ["--pair", "EURGBP", "--days", "90"],
+        opener=_response_that_raises(ConnectionResetError("reset secret")),
+        today=END,
+        stdout=stdout,
+        stderr=stderr,
+    )
+    assert code == 1
+    assert stdout.getvalue() == ""
+    assert stderr.getvalue() == (
+        "Frankfurter returned a response that could not be read.\n"
+    )
+    assert "Traceback" not in stderr.getvalue()
+    assert "secret" not in stderr.getvalue()
 
 
 def test_main_exits_nonzero_when_frankfurter_fails() -> None:
