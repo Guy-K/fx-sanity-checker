@@ -71,6 +71,13 @@ How the Cursor agent and the AI reviewers were used on each milestone. The agent
 - JaCoCo's one missed branch is the default arm javac emits for the exhaustive `switch` on `Finding.Severity` in `worst`. I left it. Covering it would mean a dummy arm or a suppression, and the bundle is still at 98% branches.
 - PIT's default mutators do not rewrite `MathContext.DECIMAL64`, the scale `6`, or `RoundingMode.HALF_EVEN`. The half-even cases lock those by value anyway: `1.2345665` becomes `1.234566`, `1.2345675` becomes `1.234568`, and `2.0000005 / 1` becomes `2.000000` (half-up would be `2.000001`).
 
+**CodeRabbit on the PR, and what I changed**
+
+- Accepted: a negative stored rate makes deviation negative, so `> 100` never fires and a bad quote can PASS. Zero divides and throws `ArithmeticException`. The constructor now rejects a zero or negative rate with `InvalidReferenceRateException`. A positive rate can still round to scale-6 zero (`0.0000004` becomes `0.000000`); `check` then skips deviation and leaves it null instead of throwing. No new finding code, because the rules table has none for this.
+- Left: `crossRate(base, base)` still throws. The plan's formula looks up `rates[to]` when `from` is the base, and the base is not in the map. I removed the javadoc line that said the base rate is 1, which was what suggested returning one.
+- Left: mid, spread and deviation stay on `MathContext.DECIMAL64`, whose rounding mode is already half-even. The plan fixes scale 6 only for the cross rate. Rounding the mid before the threshold comparison would move the exact 20 bps and 100 bps cases.
+- After that change: `./mvnw -B verify` 113 tests, domain lines 158/158, branches 56/57, SpotBugs 0. PIT 50/50 killed. The missed branch is still the synthetic default on the severity switch.
+
 ## Takeaways (for the interview)
 
 - Where the agent saved the most time:
