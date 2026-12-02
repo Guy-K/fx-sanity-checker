@@ -94,7 +94,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
           case BAD_REQUEST -> INVALID_REQUEST;
           default -> FAILED;
         };
-    return respond(problem(httpStatus, detail, path(request)));
+    return respond(problem(httpStatus, detail, path(request)), headers);
   }
 
   private ResponseEntity<Object> invalid(BindingResult binding, WebRequest request) {
@@ -150,8 +150,16 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   }
 
   private static ResponseEntity<Object> respond(ProblemDetail problem) {
-    return ResponseEntity.status(problem.getStatus())
-        .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-        .body(problem);
+    return respond(problem, HttpHeaders.EMPTY);
+  }
+
+  /**
+   * Keeps framework headers such as {@code Allow} on 405 and {@code Accept} on 415, then sets the
+   * problem content type.
+   */
+  private static ResponseEntity<Object> respond(ProblemDetail problem, HttpHeaders headers) {
+    HttpHeaders responseHeaders = HttpHeaders.copyOf(headers);
+    responseHeaders.setContentType(MediaType.APPLICATION_PROBLEM_JSON);
+    return ResponseEntity.status(problem.getStatus()).headers(responseHeaders).body(problem);
   }
 }

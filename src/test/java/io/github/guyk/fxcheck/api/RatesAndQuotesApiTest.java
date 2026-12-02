@@ -38,6 +38,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -227,6 +228,76 @@ class RatesAndQuotesApiTest {
     assertThat(body.path("deviationBps").isNull()).isTrue();
   }
 
+  @Test
+  void check_whenBidIsZeroWithAScale_returnsFailRatherThanAClientError() throws Exception {
+    when(rates.latest(EUR)).thenReturn(eurBook());
+
+    JsonNode body =
+        ok(
+            post("/api/v1/quotes/check")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(quote("\"EURUSD\"", "0.00", "1.0843", "\"2026-12-02T10:15:30Z\"")));
+
+    assertThat(body.path("status").asString()).isEqualTo("FAIL");
+    assertThat(body.path("findings").get(0).path("code").asString())
+        .isEqualTo("NON_POSITIVE_PRICE");
+  }
+
+  @Test
+  void check_whenBidIsNegative_returnsFailRatherThanAClientError() throws Exception {
+    when(rates.latest(EUR)).thenReturn(eurBook());
+
+    JsonNode body =
+        ok(
+            post("/api/v1/quotes/check")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(quote("\"EURUSD\"", "-1.5", "1.0843", "\"2026-12-02T10:15:30Z\"")));
+
+    assertThat(body.path("status").asString()).isEqualTo("FAIL");
+    assertThat(body.path("findings").get(0).path("code").asString())
+        .isEqualTo("NON_POSITIVE_PRICE");
+  }
+
+  @Test
+  void check_acceptsAPriceAtTheScaleLimit() throws Exception {
+    ReferenceRates book = eurBook();
+    when(rates.latest(EUR)).thenReturn(book);
+    String bid = "1.0841" + "0".repeat(BoundedScale.MAX_SCALE - 4);
+    String ask = "1.0843" + "0".repeat(BoundedScale.MAX_SCALE - 4);
+    QuoteCheckResult expected =
+        checker()
+            .check(
+                new Quote(
+                    CurrencyPair.parse("EURUSD"), new BigDecimal(bid), new BigDecimal(ask), NOW),
+                book);
+
+    JsonNode body =
+        ok(
+            post("/api/v1/quotes/check")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(quote("\"EURUSD\"", bid, ask, "\"2026-12-02T10:15:30Z\"")));
+
+    assertThat(body.path("status").asString()).isEqualTo("PASS");
+    assertDecimal(body, "mid", expected.mid());
+    verify(rates).latest(EUR);
+  }
+
+  @Test
+  void check_acceptsANegativeScaleAtTheLimitAndStillRunsTheCheck() throws Exception {
+    ReferenceRates book = eurBook();
+    when(rates.latest(EUR)).thenReturn(book);
+
+    JsonNode body =
+        ok(
+            post("/api/v1/quotes/check")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(quote("\"EURUSD\"", "1.0841", "1e16", "\"2026-12-02T10:15:30Z\"")));
+
+    assertThat(body.path("status").asString()).isEqualTo("FAIL");
+    assertDecimal(body, "referenceRate", book.crossRate(EUR, USD));
+    verify(rates).latest(EUR);
+  }
+
   @ParameterizedTest(name = "{0}")
   @MethodSource("invalidLatest")
   void latest_whenTheQueryIsInvalid_returnsAProblemDetail(
@@ -391,6 +462,7 @@ class RatesAndQuotesApiTest {
         "Unsupported Media Type",
         "The request could not be completed",
         "/api/v1/quotes/check");
+    assertThat(result.getResponse().getHeader(HttpHeaders.ACCEPT)).contains("application/json");
     verifyNoInteractions(rates);
   }
 
@@ -404,6 +476,7 @@ class RatesAndQuotesApiTest {
         "Method Not Allowed",
         "The HTTP method is not supported",
         "/api/v1/rates/latest");
+    assertThat(result.getResponse().getHeader(HttpHeaders.ALLOW)).contains("GET");
     verifyNoInteractions(rates);
   }
 
@@ -485,7 +558,27 @@ class RatesAndQuotesApiTest {
         Arguments.of(
             "missing timestamp",
             "{\"pair\":\"EURUSD\",\"bid\":1.0841,\"ask\":1.0843}",
-            List.of("timestamp=must not be null")));
+            List.of("timestamp=must not be null")),
+        Arguments.of(
+            "bid scale just past the limit",
+            quote("\"EURUSD\"", "1e-17", "1.0843", "\"2026-12-02T10:15:30Z\""),
+            List.of("bid=" + scaleMessage())),
+        Arguments.of(
+            "ask scale just past the limit on the other side",
+            quote("\"EURUSD\"", "1.0841", "1e17", "\"2026-12-02T10:15:30Z\""),
+            List.of("ask=" + scaleMessage())),
+        Arguments.of(
+            "bid scale large enough to blow up arithmetic",
+            quote("\"EURUSD\"", "1e-1000000000", "1.0843", "\"2026-12-02T10:15:30Z\""),
+            List.of("bid=" + scaleMessage())),
+        Arguments.of(
+            "ask scale large enough to blow up arithmetic",
+            quote("\"EURUSD\"", "1.0841", "1e1000000000", "\"2026-12-02T10:15:30Z\""),
+            List.of("ask=" + scaleMessage())));
+  }
+
+  private static String scaleMessage() {
+    return "scale must be between -" + BoundedScale.MAX_SCALE + " and " + BoundedScale.MAX_SCALE;
   }
 
   static Stream<Arguments> unreadableQuotes() {
