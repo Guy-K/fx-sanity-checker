@@ -1,44 +1,133 @@
 # FX Rate Sanity Checker
 
-A small Java 25 / Spring Boot service that checks FX quotes against European Central Bank reference rates, plus a short Python script that flags unusual daily moves. Built in a day with Cursor's agent inside strict quality gates; see [How it was built](#how-it-was-built).
+A small Java 25 / Spring Boot service that checks an FX quote against European Central Bank reference rates, plus a Python script that flags unusual daily moves. Built in a day with Cursor's agent inside strict quality gates; see [How it was built](#how-it-was-built).
 
-> Personal learning project, not production software. ECB reference rates are published once per working day, so this is a sanity check, not a pricing engine.
+> Personal learning project, not production software. ECB reference rates are published once per working day (around 16:00 CET), so this is a sanity check, not a pricing engine.
 
 ## What it does
 
-- `GET /api/v1/rates/latest?base=EUR`: latest ECB reference rates.
-- `GET /api/v1/rates/cross?from=GBP&to=JPY`: cross rate through EUR.
-- `POST /api/v1/quotes/check`: checks a bid/ask quote and returns PASS, WARN or FAIL with reasons (crossed prices, wide spread, deviation from reference, stale quote or reference).
+The service loads the latest ECB reference rates from the [Frankfurter API](https://frankfurter.dev) and keeps them in memory for 15 minutes. Quote checks and cross rates both use the euro book, so a cross pair such as GBP/JPY is priced as `JPY per EUR / GBP per EUR`.
+
+- `GET /api/v1/rates/latest?base=EUR` returns the latest book for an ISO 4217 base. `base` is case-insensitive.
+- `GET /api/v1/rates/cross?from=GBP&to=JPY` returns one cross rate through EUR, at scale 6, half-even. `from` and `to` must be different known currencies.
+- `POST /api/v1/quotes/check` checks one bid/ask quote and returns `PASS`, `WARN` or `FAIL`. The status is the worst finding. A quote exactly on a limit passes; a rule fires only when the figure is greater than the limit.
+
+Mid is `(bid + ask) / 2`. Spread and deviation are in basis points: `(ask - bid) / mid × 10,000` and `abs(mid - reference) / reference × 10,000`.
+
+| Code | Condition | Severity |
+|---|---|---|
+| `NON_POSITIVE_PRICE` | bid or ask is zero or negative | FAIL |
+| `CROSSED_OR_LOCKED` | ask is less than or equal to bid | FAIL |
+| `SPREAD_TOO_WIDE` | spread is above `max-spread-bps` (default 20) | WARN |
+| `DEVIATION_TOO_LARGE` | deviation from the reference is above `max-deviation-bps` (default 100) | FAIL |
+| `STALE_QUOTE` | the quote is older than `max-quote-age` (default 5 minutes) | WARN |
+| `FUTURE_QUOTE` | the timestamp is more than 5 seconds ahead of the server clock | FAIL |
+| `STALE_REFERENCE` | the reference date is more than `max-reference-age-days` old (default 4 calendar days) | WARN |
+
+A zero or negative price is still HTTP 200. Spread and deviation are left null in that case, because the ratios are not meaningful. The 5-second future allowance is fixed. The other four limits are `fxcheck.policy.*` in `src/main/resources/application.yaml`.
+
+`analysis/fx_anomalies.py` reads one pair's Frankfurter history and prints the published days whose daily log return has an absolute sample z-score above a threshold. The default is 3. The return is the natural log of the rate divided by the previous published rate, so a Monday uses Friday and includes the weekend. The z-score uses the sample mean and sample standard deviation of those returns, and the day itself is inside that sample. A day is printed only when the absolute z-score is greater than the threshold.
 
 ## Run it
 
-Requires Java 25.
+Requires Java 25. The Maven wrapper is in the repo, so a separate Maven install is unnecessary.
 
 ```bash
 ./mvnw spring-boot:run
 ```
 
+The server listens on port 8080. `server.port` changes that. Reference rates are fetched from `fxcheck.frankfurter.base-url`, which defaults to `https://api.frankfurter.dev/v1`. The connect timeout is 2 seconds and the read timeout is 5 seconds. The host comes from that setting only.
+
+A packaged jar:
+
+```bash
+./mvnw -B package
+java -jar target/fx-sanity-checker-0.0.1-SNAPSHOT.jar
+```
+
+## Daily moves
+
+Requires Python 3.12. From `analysis/`:
+
+```bash
+python -m fx_anomalies --pair EURGBP --days 90
+```
+
+From the repo root the same command needs `PYTHONPATH=analysis`. `--pair` accepts `EURGBP` or `EUR/GBP`. `--days` is a whole number from 1 to 99999. The window runs from that many UTC calendar days before today through today, both ends included. `--threshold` defaults to 3.
+
+The host is fixed at `https://api.frankfurter.dev/v1`. The call times out after 5 seconds, and a response over 1,000,000 bytes is rejected. A bad pair or a failed call prints one sentence on stderr and exits 1. A bad argument exits 2. A window with no day above the threshold prints `no unusual moves` and exits 0.
+
+The currencies are the 30 codes Frankfurter v1 published on 2 Dec 2026. `QQQ`, and an ISO code that book does not publish such as `AED`, are rejected before a request. The tests replay `analysis/tests/fixtures/eurgbp-2026-09-03-2026-12-02.json` and do not call the network. On that window the default threshold prints `no unusual moves`. `--threshold 2` prints 2026-10-02 and 2026-11-19.
+
 ## Try it
 
-Start the service with `./mvnw spring-boot:run` (port 8080). Reference rates come from Frankfurter, so these calls need the network. The build does not.
+Start the service, then call it. These requests call Frankfurter for the current book. The test suite replays `src/test/resources/frankfurter/latest-eur.json` and makes no network calls.
 
 ```bash
 curl -s 'http://localhost:8080/api/v1/rates/latest?base=EUR'
-
-curl -s 'http://localhost:8080/api/v1/rates/cross?from=GBP&to=JPY'
-
-curl -s -X POST http://localhost:8080/api/v1/quotes/check \
-  -H 'content-type: application/json' \
-  -d '{"pair":"EURUSD","bid":1.0841,"ask":1.0843,"timestamp":"2026-12-02T10:15:30Z"}'
 ```
 
-Use a timestamp from the last five minutes. An older one is `WARN` with `STALE_QUOTE`. The cross rate and the quote check both go through the euro book. ECB rates are published once per working day, so this is a sanity check, not a live price.
-
-A bad currency is a problem detail:
+The body has `base` (the currency code), `date` (the ECB reference date) and `rates` (each currency code mapped to its rate). The figures change with the published book.
 
 ```bash
-curl -s -i 'http://localhost:8080/api/v1/rates/latest?base=QQQ'
+curl -s 'http://localhost:8080/api/v1/rates/cross?from=GBP&to=JPY'
 ```
+
+The body has `base` (always `EUR`, the book the rate was crossed through), `from`, `to`, `rate` (units of `to` per one unit of `from`, scale 6) and `date`.
+
+For a quote, use a UTC timestamp from the last five minutes. An older one is `WARN` with `STALE_QUOTE`. More than five seconds in the future is `FAIL` with `FUTURE_QUOTE`. `pair` accepts `EURUSD` or `EUR/USD`, in any case. `bid` and `ask` are JSON numbers. A scale outside -16 to 16 is rejected before the check runs.
+
+```bash
+curl -s -X POST http://localhost:8080/api/v1/quotes/check \
+  -H 'content-type: application/json' \
+  -d "{\"pair\":\"EURUSD\",\"bid\":1.0841,\"ask\":1.0843,\"timestamp\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}"
+```
+
+The body has `status`, `findings`, `mid`, `referenceRate`, `spreadBps` and `deviationBps`. Each finding has `code`, `severity` and `message`. A mid more than 100 basis points from the current reference is `FAIL` with `DEVIATION_TOO_LARGE`. Several findings can be returned together, and the status is the worst of them.
+
+The check loads the euro book before it applies the rules, so this call also needs Frankfurter. A zero bid is then HTTP 200 with a `FAIL`, and the ratios are null:
+
+```bash
+curl -s -X POST http://localhost:8080/api/v1/quotes/check \
+  -H 'content-type: application/json' \
+  -d "{\"pair\":\"EURUSD\",\"bid\":0,\"ask\":1.0843,\"timestamp\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}"
+```
+
+```json
+{
+  "status": "FAIL",
+  "findings": [
+    {
+      "code": "NON_POSITIVE_PRICE",
+      "severity": "FAIL",
+      "message": "Bid and ask must both be positive"
+    }
+  ],
+  "mid": null,
+  "referenceRate": null,
+  "spreadBps": null,
+  "deviationBps": null
+}
+```
+
+A bad currency is a problem detail, `application/problem+json`, with no stack trace:
+
+```bash
+curl -s 'http://localhost:8080/api/v1/rates/latest?base=QQQ'
+```
+
+```json
+{
+  "detail": "The request is not valid",
+  "instance": "/api/v1/rates/latest",
+  "status": 400,
+  "title": "Bad Request",
+  "type": "about:blank",
+  "errors": [{ "field": "base", "message": "must be an ISO 4217 currency code" }]
+}
+```
+
+Validation failures include `errors`. A malformed body does not: the detail is `The request body could not be read`. A cross, and a quote whose bid and ask are both positive, look the pair up in the euro book. A known currency missing from that book is then 400 with `No reference rate for …`. A zero or negative price skips that lookup and stays the 200 `FAIL` above. When Frankfurter cannot be reached, the status is 502 and the detail is `Reference rates are unavailable`.
 
 Health, and nothing else under Actuator:
 
@@ -46,29 +135,46 @@ Health, and nothing else under Actuator:
 curl -s http://localhost:8080/actuator/health
 ```
 
+```json
+{ "status": "UP" }
+```
+
 ## Quality gates
 
-| Gate | Tool | Run locally |
+`./mvnw -B verify` is the Java build. It runs the tests, then fails the build on bad formatting, on JaCoCo below the line, or on a SpotBugs finding. PIT is a separate command. Reports from CI are uploaded as the `quality-reports` artefact (`target/site/jacoco/`, `target/pit-reports/`, `target/spotbugsXml.xml`).
+
+| Gate | Tool | How to run it |
 |---|---|---|
-| Formatting | google-java-format via Spotless | `./mvnw spotless:check` (fix: `spotless:apply`) |
-| Tests and coverage | JUnit 5, AssertJ, JaCoCo (80% lines, 70% branches) | `./mvnw verify` |
-| Test strength | PIT mutation testing (70% on domain) | `./mvnw org.pitest:pitest-maven:mutationCoverage` |
-| Bugs and security patterns | SpotBugs + FindSecBugs | `./mvnw verify` |
-| Architecture | ArchUnit (domain has no Spring imports) | `./mvnw verify` |
-| Code scanning | GitHub CodeQL | on every push |
-| Dependencies | Dependabot, dependency review | on every PR |
-| Python | ruff, pytest | `ruff check analysis && pytest analysis` |
+| Formatting | google-java-format, through Spotless. `spotless:check` is bound to `verify`. | `./mvnw -B spotless:check`. Fix with `./mvnw spotless:apply`. Once per clone, `git config core.hooksPath .githooks` runs the same check before each commit. |
+| Tests | JUnit 5, AssertJ, Mockito, `MockRestServiceServer`, `@WebMvcTest`. Tests do not call the network. | `./mvnw -B test` |
+| Coverage | JaCoCo. The bundle must cover 80% of lines and 70% of branches. The check excludes `**/*Application.class`. | `./mvnw -B verify`. The HTML report is `target/site/jacoco/index.html`. |
+| Test strength | PIT, on `io.github.guyk.fxcheck.domain.*` only, mutation score at least 70%. It is not part of `verify`. | `./mvnw -B org.pitest:pitest-maven:mutationCoverage` |
+| Bugs and security patterns | SpotBugs, effort Max, threshold Medium, with the FindSecBugs plugin. `spotbugs:check` is bound to `verify`. | `./mvnw -B verify`. The XML report is `target/spotbugsXml.xml`. |
+| Architecture | ArchUnit. The `domain` package must not depend on `org.springframework`. | The test runs inside `./mvnw -B test` and `./mvnw -B verify`. |
+| CI | GitHub Actions, `.github/workflows/ci.yml`. On a pull request, on a push to `main`, and when started by hand (`workflow_dispatch`): `./mvnw -B -ntp verify`, then the PIT command, because `domain/` exists. | Push the branch, open a pull request, or run the workflow by hand. |
+| Code scanning | GitHub CodeQL, default setup, as described in `docs/PLAN.md`. This repo has no CodeQL workflow file. | Repository code scanning, when that setting is enabled. There is no local command. |
+| Dependencies | Dependabot opens weekly updates for Maven, GitHub Actions, and pip under `/analysis`. Dependency review (`.github/workflows/dependency-review.yml`) fails a pull request on a high-severity alert. | Open a pull request. |
+| Python | ruff (E, F, I, UP, B) and pytest. The `python` CI job installs them when `analysis/` exists and runs the three commands. Tests read a saved fixture and do not call the network. | `ruff check analysis`, `ruff format --check analysis`, and `pytest analysis`. |
 
 ## How it was built
 
 - Cursor's agent worked from [`AGENTS.md`](AGENTS.md), project rules in `.cursor/rules/` and a milestone plan in [`docs/PLAN.md`](docs/PLAN.md), writing tests first.
-- Each milestone went through three Cursor reviewer rules (security, tests, quality), CodeRabbit on the pull request, and CI, before I reviewed and merged it.
-- What the agent did, what I changed and what the reviewers caught: [`docs/AI-LOG.md`](docs/AI-LOG.md).
+- M1 to M4 and M6 are in the tree: the build gates, the domain rules, the Frankfurter client, this API, and the daily-move script. M5 (batch checks, per-pair policy, structured logging) was skipped.
+- Each milestone that was done went through three Cursor reviewer rules (security, tests, quality), CodeRabbit on the pull request, and CI, before it was reviewed and merged.
+- What the agent did, and the columns still to fill in: [`docs/AI-LOG.md`](docs/AI-LOG.md).
 
 ## Limitations
 
-<!-- M7 -->
+- The reference is the ECB rate for one working day, fetched through Frankfurter and cached for 15 minutes. It is not a live market price, and the cache is local to the process.
+- There is no persistence, authentication, UI or deployment.
+- One quote per request, and one policy for every pair. Nothing is logged for each check. Those were M5.
+- The anomaly script scores one published observation per working day. The z-score includes that day, so a single shock is pulled toward the middle. The saved 90-day EURGBP window flags nothing at the default threshold of 3. A Monday return uses Friday's rate and is not divided by the number of calendar days.
+- The script accepts the 30 currencies Frankfurter v1 published on 2 Dec 2026. A code outside that list is rejected before the request. The service still accepts any ISO 4217 code.
+- A quote check always uses the euro book, including for a pair that does not contain EUR. `GET /rates/latest` is the call that takes another base.
+- Reference age is calendar days on the UTC clock. Weekends count. Under the default of 4 days, Friday's rate is still inside the limit on the following Tuesday and outside it on Wednesday.
+- The client and the script call Frankfurter v1. A live response from that host carried a deprecation link to v2. The general v2 book includes codes that are not ISO 4217, which this service rejects, so it has stayed on v1. On 2 Dec 2026 the two versions also disagreed on GBP for that day: 0.83385 on v1 and 0.83471 on v2.
+- Upstream failures become a 502 whose body is only `Reference rates are unavailable`. The upstream payload is not copied into the response.
 
 ## Data
 
-Reference rates from the [Frankfurter API](https://frankfurter.dev), which publishes ECB data.
+Reference rates from the [Frankfurter API](https://frankfurter.dev), which publishes ECB data. The default base URL is `https://api.frankfurter.dev/v1`.
