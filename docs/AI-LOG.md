@@ -111,7 +111,9 @@ How the Cursor agent and the AI reviewers were used on each milestone. The agent
 **CodeRabbit on the PR**
 
 - Accepted: an empty `"rates": {}` book passed the null check, `ReferenceRates` accepted it, and `latest` cached it for 15 minutes. Every later cross rate then threw `UnknownCurrencyException` until the entry expired. `toRates` now rejects an empty map with `ReferenceRatesUnavailableException` before the cache write. The test returns an empty book and then the fixture, and the second call hits Frankfurter again.
-- Left: plain `http` is still allowed, alongside `https`. The default and `application.yaml` are `https`. `http://localhost` is there so a local stub can be configured. The currency argument still cannot choose the host. CodeRabbit marked this trivial. Forcing https would reject that stub.
+- Left: plain `http` is still allowed, alongside `https`. The default and `application.yaml` are `https`. `http://localhost` is there so a local stub can be configured. The currency argument still cannot choose the host. CodeRabbit marked this trivial, and repeated it on the follow-up. Forcing https would reject that stub.
+- Accepted on the follow-up: the unknown-base test used `"rates": {}`, so the new empty-book check failed it before `currency("XYZ")` ran. The body now has a real USD rate and the same unknown base.
+- Left on the follow-up: the exception cause can still be the Spring exception, which may contain the upstream body. The message itself does not. No caller logs that chain or copies it into a response yet. M4 must keep it out of `ProblemDetail`. I did not drop the cause.
 
 ## Takeaways (for the interview)
 
