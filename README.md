@@ -1,6 +1,6 @@
 # FX Rate Sanity Checker
 
-A small Java 21 / Spring Boot service that checks FX quotes against European Central Bank reference rates, plus a short Python script that flags unusual daily moves. Built in a day with Cursor's agent inside strict quality gates; see [How it was built](#how-it-was-built).
+A small Java 25 / Spring Boot service that checks FX quotes against European Central Bank reference rates, plus a short Python script that flags unusual daily moves. Built in a day with Cursor's agent inside strict quality gates; see [How it was built](#how-it-was-built).
 
 > Personal learning project, not production software. ECB reference rates are published once per working day, so this is a sanity check, not a pricing engine.
 
@@ -12,7 +12,7 @@ A small Java 21 / Spring Boot service that checks FX quotes against European Cen
 
 ## Run it
 
-Requires Java 21.
+Requires Java 25.
 
 ```bash
 ./mvnw spring-boot:run
