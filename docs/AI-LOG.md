@@ -150,6 +150,14 @@ How the Cursor agent and the AI reviewers were used on each milestone. The agent
 - Left: two requests can still miss the cache together and both call Frankfurter. M3 recorded that race. Coalescing the refresh is a change to the provider, and each call still has the 2 s connect and 5 s read timeouts. I did not add a lock in this pass.
 - After this follow-up: `./mvnw spotless:apply` then `./mvnw -B verify`. 213 tests, JaCoCo lines 391/396 and branches 135/142, SpotBugs 0 bugs. Domain types did not change, so I did not re-run PIT.
 
+**Cursor reviewers before merge, and what I changed**
+
+- Accepted, quality "Should fix": `QuoteCheckPolicyProperties` accepted a negative spread, deviation, quote age, or reference age. A negative spread limit makes every positive spread a warning, so a bad `application.yaml` would ship. The compact constructor now rejects each of those with `IllegalArgumentException` ("must be zero or positive"). Zero still binds: the domain already allows a zero limit, and `max-spread-bps=0` is a real strict policy. `QuoteCheckPolicy` itself is unchanged, which is the M2 decision.
+- Accepted, test gaps. `GET /rates/latest` was only shown for EUR. `USD` and `usd` now both return a USD book and call `latest` with `Currency` USD. Quote timestamps were only the clock instant. The check now covers five seconds ahead (PASS), six seconds ahead (`FUTURE_QUOTE` / FAIL), five minutes old (PASS), and six minutes old (`STALE_QUOTE` / WARN). The slice tests used the default 20 bps, so a mis-wired policy would still pass. `ConfiguredPolicyApiTest` sets `max-spread-bps=0`; the same 1.0841/1.0843 quote, which passes at 20, comes back `WARN` / `SPREAD_TOO_WIDE`.
+- Left: the two quality nits. This session did not have their text, so I did not guess at them.
+- The negative-bound gap and the timestamp/currency holes are the concrete reviewer catches for the interview. The suite was green while a negative spread limit would warn on every quote, and while a future or stale quote had never been sent through the controller.
+- After this pass: `./mvnw spotless:apply` then `./mvnw -B verify`. 225 tests, JaCoCo lines 399/404 and branches 139/146, SpotBugs 0 bugs. Domain types did not change, so I did not re-run PIT.
+
 ## Takeaways (for the interview)
 
 - Where the agent saved the most time:
