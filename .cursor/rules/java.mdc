@@ -6,7 +6,7 @@ alwaysApply: false
 
 # Java standards
 
-- Java 21. Prefer records for value objects and DTOs, sealed interfaces where a fixed set of types fits, and pattern-matching `switch`.
+- Java 25. Prefer records for value objects and DTOs, sealed interfaces where a fixed set of types fits, and pattern-matching `switch`.
 - Formatting is google-java-format via Spotless. Don't hand-format against it; run `./mvnw spotless:apply` after edits.
 - Money and FX rates are `BigDecimal`, never `double` or `float`. Divide with `MathContext.DECIMAL64`; set scale and `RoundingMode.HALF_EVEN` explicitly. Compare with `compareTo`, not `equals`.
 - Time comes from an injected `java.time.Clock`. Never call `Instant.now()` or `LocalDate.now()` without a clock.
