@@ -171,8 +171,6 @@ def parse_series(body: bytes, pair: CurrencyPair) -> list[Observation]:
     for key, day_rates in raw_rates.items():
         observations.append(_observation(key, day_rates, pair.quote))
     observations.sort(key=lambda item: item.day)
-    if len({item.day for item in observations}) != len(observations):
-        raise SeriesError("Frankfurter returned more than one rate for a date.")
     return observations
 
 

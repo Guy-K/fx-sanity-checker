@@ -195,6 +195,10 @@ How the Cursor agent and the AI reviewers were used on each milestone. The agent
 - I did not re-run `./mvnw verify`. No Java source changed.
 - The pull request opened with no CI run, and an empty commit only started CodeQL. `java` stayed "Expected", which is the required check, so the pull request could not merge. I added `workflow_dispatch` to `.github/workflows/ci.yml` so that workflow can be started by hand on this branch. That is a change the plan did not list. You asked for it after the event was dropped.
 
+**Quality review**
+
+- Accepted the nit: `parse_series` checked for two observations on one date after `json.loads`. Object keys are unique, and a key that parses is one calendar day, so that check could not run. It is gone. `daily_moves` still rejects a duplicate date, because it takes a list. `ruff check`, `ruff format --check` and `pytest analysis` were run again.
+
 ## Takeaways (for the interview)
 
 - Where the agent saved the most time:
