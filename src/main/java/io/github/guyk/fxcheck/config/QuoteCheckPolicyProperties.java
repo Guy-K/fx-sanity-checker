@@ -15,7 +15,19 @@ public record QuoteCheckPolicyProperties(
     @DefaultValue("4") int maxReferenceAgeDays) {
 
   public QuoteCheckPolicyProperties {
+    requireZeroOrPositive(maxSpreadBps, "maxSpreadBps");
+    requireZeroOrPositive(maxDeviationBps, "maxDeviationBps");
     Objects.requireNonNull(maxQuoteAge, "maxQuoteAge");
+    if (maxQuoteAge.isNegative()) {
+      throw new IllegalArgumentException("maxQuoteAge must be zero or positive");
+    }
+    requireZeroOrPositive(maxReferenceAgeDays, "maxReferenceAgeDays");
+  }
+
+  private static void requireZeroOrPositive(int value, String name) {
+    if (value < 0) {
+      throw new IllegalArgumentException(name + " must be zero or positive");
+    }
   }
 
   public QuoteCheckPolicy toPolicy() {
