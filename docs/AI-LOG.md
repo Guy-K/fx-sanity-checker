@@ -193,6 +193,7 @@ How the Cursor agent and the AI reviewers were used on each milestone. The agent
 - The currency list will go stale when Frankfurter adds a code. The script will refuse it instead of requesting it. Java still accepts any ISO 4217 code and lets Frankfurter fail later.
 - `python -m fx_anomalies` only works when `analysis/` is on the path. The README does not say so yet. That is M7.
 - I did not re-run `./mvnw verify`. No Java source changed.
+- The pull request opened with no CI run, and an empty commit only started CodeQL. `java` stayed "Expected", which is the required check, so the pull request could not merge. I added `workflow_dispatch` to `.github/workflows/ci.yml` so that workflow can be started by hand on this branch. That is a change the plan did not list. You asked for it after the event was dropped.
 
 ## Takeaways (for the interview)
 
