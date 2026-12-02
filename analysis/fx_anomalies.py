@@ -14,6 +14,7 @@ A day is printed when the absolute z-score is above the threshold (default 3).
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import math
 import re
@@ -138,7 +139,7 @@ def fetch_body(
     if not math.isfinite(timeout) or timeout <= 0:
         raise SeriesError("The Frankfurter request needs a positive timeout.")
     _require_frankfurter_url(url)
-    open_url = urllib.request.urlopen if opener is None else opener
+    open_url = _frankfurter_opener().open if opener is None else opener
     request = urllib.request.Request(
         url,
         method="GET",
@@ -155,6 +156,10 @@ def fetch_body(
         if isinstance(exc.reason, TimeoutError):
             raise SeriesError("Frankfurter did not respond in time.") from None
         raise SeriesError("Frankfurter could not be reached.") from None
+    except (http.client.HTTPException, OSError):
+        raise SeriesError(
+            "Frankfurter returned a response that could not be read."
+        ) from None
 
 
 def parse_series(body: bytes, pair: CurrencyPair) -> list[Observation]:
@@ -342,6 +347,26 @@ def _argument(parse: Callable[[str], object]) -> Callable[[str], object]:
     return convert
 
 
+class _RefuseRedirects(urllib.request.HTTPRedirectHandler):
+    """A 3xx is another request. Do not send it, and do not read its body."""
+
+    def http_error_302(
+        self,
+        req: object,
+        fp: object,
+        code: object,
+        msg: object,
+        headers: object,
+    ) -> None:
+        raise SeriesError("Frankfurter redirected the rate request.")
+
+    http_error_301 = http_error_303 = http_error_307 = http_error_308 = http_error_302
+
+
+def _frankfurter_opener() -> urllib.request.OpenerDirector:
+    return urllib.request.build_opener(_RefuseRedirects)
+
+
 def _require_frankfurter_url(url: str) -> None:
     parsed = urllib.parse.urlsplit(url)
     expected = urllib.parse.urlsplit(FRANKFURTER_BASE_URL)
@@ -383,7 +408,7 @@ def _decode_payload(body: bytes) -> dict[str, object]:
         raise SeriesError("Frankfurter returned data that is not valid JSON.")
     try:
         payload = json.loads(body)
-    except json.JSONDecodeError:
+    except (json.JSONDecodeError, UnicodeDecodeError):
         raise SeriesError("Frankfurter returned data that is not valid JSON.") from None
     if not isinstance(payload, dict):
         raise SeriesError("Frankfurter returned data in an unexpected shape.")
