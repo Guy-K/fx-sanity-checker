@@ -115,6 +115,33 @@ How the Cursor agent and the AI reviewers were used on each milestone. The agent
 - Accepted on the follow-up: the unknown-base test used `"rates": {}`, so the new empty-book check failed it before `currency("XYZ")` ran. The body now has a real USD rate and the same unknown base.
 - Left on the follow-up: the exception cause can still be the Spring exception, which may contain the upstream body. The message itself does not. No caller logs that chain or copies it into a response yet. M4 must keep it out of `ProblemDetail`. I did not drop the cause.
 
+### M4 draft
+
+**What I did**
+
+- Tests first. `@WebMvcTest` on `RatesController` and `QuotesController` with `@MockitoBean ReferenceRateProvider` and a fixed clock (2026-12-02T10:15:30Z). Happy paths: latest book, lower-case base, cross GBP/JPY through EUR, cross EUR/USD, quote PASS for EURUSD (amounts compared with the real `QuoteChecker`), lower-case `eur/usd`, GBPJPY priced from the EUR book, and a zero bid returning 200 `FAIL` / `NON_POSITIVE_PRICE` rather than 400. Validation: missing and blank query fields, unknown and non-code currencies, the same currency twice, empty and partial quote bodies, malformed pair, unknown pair currency, same-currency pair, and a pair whose text is a class name. Unreadable JSON, a non-numeric bid, a bad timestamp, and a missing body are 400 with no `errors` array. A currency missing from the book is 400 with the domain message. 502 on latest, cross, and check when the provider throws `ReferenceRatesUnavailableException` whose message and cause name the upstream type. A reference rate that rounds to zero is the same 502, and the body does not contain "rounds to zero". An unexpected exception is 500. 404, 405, and 415 are problem details too. Every error body is `application/problem+json` and is checked for `Exception`, stack frames, `io.github.guyk`, `org.springframework`, Jackson, and `Frankfurter`. `Accept: application/json` still gets problem JSON. A `url` query parameter is ignored. `ApiContextSmokeTest` is the `@SpringBootTest` that starts the context with the provider mocked, checks `fxcheck.policy.*` against `QuoteCheckPolicy.defaults()`, and checks that Actuator serves `/actuator/health` and not info, env, or liveness.
+- `GET /api/v1/rates/latest?base=`, `GET /api/v1/rates/cross?from=&to=`, `POST /api/v1/quotes/check`. Request records carry the bean validation. `QuoteCheckResult` is the check response. Latest and cross use response records so currency codes are strings. The cross body is `base`, `from`, `to`, `rate`, `date`.
+- One `ApiExceptionHandler` extending `ResponseEntityExceptionHandler`. Boot's own problem-detail handler backs off because of that. 400 for validation and for `InvalidCurrencyPairException` / `UnknownCurrencyException`. 502 for `ReferenceRatesUnavailableException` and `InvalidReferenceRateException`. The unavailable exception's message and cause are not read. A domain message that is blank, has a line break, or contains `Exception`, `java.`, or `org.` is replaced with "The request is not valid".
+- `fxcheck.policy.*` in `application.yaml` (the file that was already there), bound to `QuoteCheckPolicyProperties`, defaults 20, 100, 5m, 4. JSON numbers are read as `BigDecimal`. Actuator web and JMX exposure is `health` only, details never. Boot 4 turns health probes on by default, which served `/actuator/health/liveness`; probes are off. `spring.mvc.problemdetails.enabled` is true, and `spring.web.error.*` does not include stack traces, exception names, messages, or binding errors.
+- README "Try it" has the three curls, the `QQQ` error, and health.
+- `./mvnw spotless:apply` then `./mvnw -B verify`: 195 tests, JaCoCo lines 385/390 and branches 129/136, check passed (it still excludes `*Application`), SpotBugs 0 bugs. Domain types did not change, so I did not re-run PIT.
+
+**Decisions**
+
+- Quote checks and the cross endpoint both call `latest(EUR)`. `GET /latest?base=` still accepts any known code. One book means the cross and the checker cannot disagree by a rounding difference between two Frankfurter bases.
+- A zero or negative bid is a checker `FAIL`, not a 400. The rules table already owns that case.
+- I did not log the 502. M3's cause can still hold the upstream body, and M5 is the logging milestone.
+- The `Clock` bean stays in `FrankfurterConfig`. `QuoteCheckConfig` only asks for one. The slice test supplies a fixed clock because it does not load the Frankfurter config.
+- Same currency on a cross is a field error on `to`. On a pair it is a field error on `pair`, using the domain message.
+
+**Doubts**
+
+- Forcing every check through EUR is a choice. `latest(pair.base())` would also be a valid reading of the provider, and it would use more cache entries.
+- The cross JSON shape is not in the plan. I added `base` so the euro book is visible. Drop it if you want `from`, `to`, `rate`, and `date` only.
+- Three handler paths are untested: a 400 that reaches `handleExceptionInternal` instead of the validation override, a blank bean-validation message, and a `WebRequest` that is not a servlet request. A non-standard status code is the other uncovered branch there.
+- A negative `fxcheck.policy.max-spread-bps` still binds. M2 left negative limits alone. It would warn on every positive spread.
+- The five-second future allowance is still not a policy field.
+
 ## Takeaways (for the interview)
 
 - Where the agent saved the most time:
