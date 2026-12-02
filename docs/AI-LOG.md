@@ -79,6 +79,35 @@ How the Cursor agent and the AI reviewers were used on each milestone. The agent
 - Left, and you confirmed it: a missing currency and a cross rate that rounds to zero still throw out of `check` (`UnknownCurrencyException`, `InvalidReferenceRateException`). CodeRabbit asked to fold those into the findings so a crossed market and the time checks on the same quote would still come back. The rules table has no code for invalid reference data, and the plan says an unknown currency throws a domain exception. A later batch caller catches per quote.
 - After the follow-up: `./mvnw -B verify` 113 tests, domain lines 162/162, branches 56/57, SpotBugs 0. PIT 50/50 killed. The missed branch is still the synthetic default on the severity switch.
 
+### M3 draft
+
+**What I did**
+
+- Curled `https://api.frankfurter.dev/v1/latest` once, at 12:57 GMT on 2 Dec 2026. The body is `src/test/resources/frankfurter/latest-eur.json` (440 bytes, no trailing newline): base EUR, date 2026-12-01, 29 rates. It matches the sample you pasted, including USD 1.0907 and GBP 0.83543. Tests replay that file through `MockRestServiceServer`. The suite does not call Frankfurter.
+- Yes, keep that sample. It is the fixture. The build never needs the network, which is what the plan already requires when Frankfurter is down or has changed.
+- `ReferenceRateProvider` is in `domain`. `FrankfurterRateProvider` is in `rates`. `fxcheck.frankfurter.base-url` defaults to `https://api.frankfurter.dev/v1` on `FrankfurterProperties` and in `application.yaml`. The currency only fills the `from` query parameter. The host comes from that setting.
+- Connect timeout 2 seconds on `java.net.http.HttpClient`, read timeout 5 seconds on `JdkClientHttpRequestFactory`. JSON numbers are read as `BigDecimal`, so 0.83543 and 1.555 stay exact.
+- The cache is an in-memory map keyed by base, timed with the injected `Clock`. An entry is fresh while it is younger than 15 minutes. At exactly 15 minutes it is fetched again. A failed call is not stored. EUR and USD are stored separately.
+- HTTP errors, timeouts, malformed JSON, a missing or unknown currency, a base that does not match the request, a bad date, and a rate that is not positive become `ReferenceRatesUnavailableException`. The message is always `Reference rates are unavailable` and does not include the upstream body.
+- `./mvnw spotless:apply`, then `./mvnw -B verify`: 137 tests, JaCoCo lines 241/243 and branches 78/79. The check excludes `*Application`. The other miss is still the synthetic switch arm in `QuoteChecker`. SpotBugs 0 bugs. PIT on `io.github.guyk.fxcheck.domain.*`: 50 mutations, 50 killed, 100%.
+
+**Decisions**
+
+- The new exception does not extend `DomainException`. That type is the client-error family. M4 can map this one to 502 without also mapping a bad pair to 502.
+- The provider is final. SpotBugs `CT_CONSTRUCTOR_THROW` fired on `requireNonNull` in the constructor. Domain types are records, so they are already final and did not trip it. Making this class final clears the bug. I did not suppress it.
+- Freshness is `fetchedAt.plus(15 minutes).isAfter(now)`. The hit test advances to 15 minutes minus 1 nanosecond. The expiry test advances to exactly 15 minutes, then checks that the new entry is cached.
+- The query parameter is `from`. A live `?from=GBP` came back with base GBP. `?base=GBP` also worked. I kept `from` because that is the parameter on the latest endpoint.
+- A base URL whose scheme is not http or https is rejected when the property is built. The URL is still not taken from a request.
+- Currency codes are upper-cased before `Currency.getInstance`. A lower-case `base` and rate code in an otherwise valid body still map.
+
+**Doubts**
+
+- v1 is deprecated. The live response sent `Deprecation` and `Link: <https://api.frankfurter.dev/v2/rates>; rel="successor-version"`. frankfurter.dev now documents v2. `GET /v2/rates` is a different shape and includes non-ISO quotes such as `AAVE` and `ADA`, which `Currency.getInstance` rejects, so I did not switch. `GET /v2/providers/ecb/rates?base=EUR` on the same day was the ECB book for 2026-12-01 plus a row for EUR itself. Staying on `/v1/latest` matches the plan, the fixture, and your sample. Worth deciding before v1 is removed.
+- The exception's cause can still hold the upstream body inside `RestClientException`. M4 must not copy `getCause().getMessage()` into the `ProblemDetail`. I did not log the failure, because that message would land in the log. M5 is the logging milestone.
+- The timeout test reads the private `readTimeout` and `httpClient` fields of `JdkClientHttpRequestFactory`. There is no getter. A Spring rename would break the test, not the timeout.
+- Two callers can miss the cache together and both call Frankfurter. I left that race. The map is a `ConcurrentHashMap` and the cached value is immutable.
+- Exactly 15 minutes is a miss. If you wanted the entry to survive that instant, the comparison would change and the expiry test would move.
+
 ## Takeaways (for the interview)
 
 - Where the agent saved the most time:
