@@ -1,6 +1,6 @@
 # FX Rate Sanity Checker
 
-A small Java 25 / Spring Boot service that checks an FX quote against European Central Bank reference rates. Built in a day with Cursor's agent inside strict quality gates; see [How it was built](#how-it-was-built).
+A small Java 25 / Spring Boot service that checks an FX quote against European Central Bank reference rates, plus a Python script that flags unusual daily moves. Built in a day with Cursor's agent inside strict quality gates; see [How it was built](#how-it-was-built).
 
 > Personal learning project, not production software. ECB reference rates are published once per working day (around 16:00 CET), so this is a sanity check, not a pricing engine.
 
@@ -26,6 +26,8 @@ Mid is `(bid + ask) / 2`. Spread and deviation are in basis points: `(ask - bid)
 
 A zero or negative price is still HTTP 200. Spread and deviation are left null in that case, because the ratios are not meaningful. The 5-second future allowance is fixed. The other four limits are `fxcheck.policy.*` in `src/main/resources/application.yaml`.
 
+`analysis/fx_anomalies.py` reads one pair's Frankfurter history and prints the published days whose daily log return has an absolute sample z-score above a threshold. The default is 3. The return is the natural log of the rate divided by the previous published rate, so a Monday uses Friday and includes the weekend. The z-score uses the sample mean and sample standard deviation of those returns, and the day itself is inside that sample. A day is printed only when the absolute z-score is greater than the threshold.
+
 ## Run it
 
 Requires Java 25. The Maven wrapper is in the repo, so a separate Maven install is unnecessary.
@@ -42,6 +44,20 @@ A packaged jar:
 ./mvnw -B package
 java -jar target/fx-sanity-checker-0.0.1-SNAPSHOT.jar
 ```
+
+## Daily moves
+
+Requires Python 3.12. From `analysis/`:
+
+```bash
+python -m fx_anomalies --pair EURGBP --days 90
+```
+
+From the repo root the same command needs `PYTHONPATH=analysis`. `--pair` accepts `EURGBP` or `EUR/GBP`. `--days` is a whole number from 1 to 99999. The window runs from that many UTC calendar days before today through today, both ends included. `--threshold` defaults to 3.
+
+The host is fixed at `https://api.frankfurter.dev/v1`. The call times out after 5 seconds, and a response over 1,000,000 bytes is rejected. A bad pair or a failed call prints one sentence on stderr and exits 1. A bad argument exits 2. A window with no day above the threshold prints `no unusual moves` and exits 0.
+
+The currencies are the 30 codes Frankfurter v1 published on 2 Dec 2026. `QQQ`, and an ISO code that book does not publish such as `AED`, are rejected before a request. The tests replay `analysis/tests/fixtures/eurgbp-2026-09-03-2026-12-02.json` and do not call the network. On that window the default threshold prints `no unusual moves`. `--threshold 2` prints 2026-10-02 and 2026-11-19.
 
 ## Try it
 
@@ -97,7 +113,7 @@ curl -s -X POST http://localhost:8080/api/v1/quotes/check \
 A bad currency is a problem detail, `application/problem+json`, with no stack trace:
 
 ```bash
-curl -s -i 'http://localhost:8080/api/v1/rates/latest?base=QQQ'
+curl -s 'http://localhost:8080/api/v1/rates/latest?base=QQQ'
 ```
 
 ```json
@@ -135,15 +151,15 @@ curl -s http://localhost:8080/actuator/health
 | Test strength | PIT, on `io.github.guyk.fxcheck.domain.*` only, mutation score at least 70%. It is not part of `verify`. | `./mvnw -B org.pitest:pitest-maven:mutationCoverage` |
 | Bugs and security patterns | SpotBugs, effort Max, threshold Medium, with the FindSecBugs plugin. `spotbugs:check` is bound to `verify`. | `./mvnw -B verify`. The XML report is `target/spotbugsXml.xml`. |
 | Architecture | ArchUnit. The `domain` package must not depend on `org.springframework`. | The test runs inside `./mvnw -B test` and `./mvnw -B verify`. |
-| CI | GitHub Actions, `.github/workflows/ci.yml`. On a pull request and on a push to `main`: `./mvnw -B -ntp verify`, then the PIT command, because `domain/` exists. | Push the branch or open a pull request. |
+| CI | GitHub Actions, `.github/workflows/ci.yml`. On a pull request, on a push to `main`, and when started by hand (`workflow_dispatch`): `./mvnw -B -ntp verify`, then the PIT command, because `domain/` exists. | Push the branch, open a pull request, or run the workflow by hand. |
 | Code scanning | GitHub CodeQL, default setup, as described in `docs/PLAN.md`. This repo has no CodeQL workflow file. | Repository code scanning, when that setting is enabled. There is no local command. |
 | Dependencies | Dependabot opens weekly updates for Maven, GitHub Actions, and pip under `/analysis`. Dependency review (`.github/workflows/dependency-review.yml`) fails a pull request on a high-severity alert. | Open a pull request. |
-| Python | ruff and pytest, in the `python` CI job. | Not run on this tree. M6 was skipped, so there is no `analysis/` directory, and the job prints a skip and succeeds. The commands the job would run are `ruff check analysis`, `ruff format --check analysis` and `pytest analysis`. |
+| Python | ruff (E, F, I, UP, B) and pytest. The `python` CI job installs them when `analysis/` exists and runs the three commands. Tests read a saved fixture and do not call the network. | `ruff check analysis`, `ruff format --check analysis`, and `pytest analysis`. |
 
 ## How it was built
 
 - Cursor's agent worked from [`AGENTS.md`](AGENTS.md), project rules in `.cursor/rules/` and a milestone plan in [`docs/PLAN.md`](docs/PLAN.md), writing tests first.
-- M1 to M4 are in the tree: the build gates, the domain rules, the Frankfurter client, and this API. M5 (batch checks, per-pair policy, structured logging) and M6 (the Python history script) were skipped.
+- M1 to M4 and M6 are in the tree: the build gates, the domain rules, the Frankfurter client, this API, and the daily-move script. M5 (batch checks, per-pair policy, structured logging) was skipped.
 - Each milestone that was done went through three Cursor reviewer rules (security, tests, quality), CodeRabbit on the pull request, and CI, before it was reviewed and merged.
 - What the agent did, and the columns still to fill in: [`docs/AI-LOG.md`](docs/AI-LOG.md).
 
@@ -152,10 +168,11 @@ curl -s http://localhost:8080/actuator/health
 - The reference is the ECB rate for one working day, fetched through Frankfurter and cached for 15 minutes. It is not a live market price, and the cache is local to the process.
 - There is no persistence, authentication, UI or deployment.
 - One quote per request, and one policy for every pair. Nothing is logged for each check. Those were M5.
-- There is no script that flags unusual daily moves. That was M6. Dependabot still lists `/analysis`, and the Python CI job skips until that directory exists.
+- The anomaly script scores one published observation per working day. The z-score includes that day, so a single shock is pulled toward the middle. The saved 90-day EURGBP window flags nothing at the default threshold of 3. A Monday return uses Friday's rate and is not divided by the number of calendar days.
+- The script accepts the 30 currencies Frankfurter v1 published on 2 Dec 2026. A code outside that list is rejected before the request. The service still accepts any ISO 4217 code.
 - A quote check always uses the euro book, including for a pair that does not contain EUR. `GET /rates/latest` is the call that takes another base.
 - Reference age is calendar days on the UTC clock. Weekends count. Under the default of 4 days, Friday's rate is still inside the limit on the following Tuesday and outside it on Wednesday.
-- The client calls Frankfurter v1 (`/v1/latest`). A live response from that host carried a deprecation link to v2. The general v2 book includes codes that are not ISO 4217, which this service rejects, so it has stayed on v1.
+- The client and the script call Frankfurter v1. A live response from that host carried a deprecation link to v2. The general v2 book includes codes that are not ISO 4217, which this service rejects, so it has stayed on v1. On 2 Dec 2026 the two versions also disagreed on GBP for that day: 0.83385 on v1 and 0.83471 on v2.
 - Upstream failures become a 502 whose body is only `Reference rates are unavailable`. The upstream payload is not copied into the response.
 
 ## Data
