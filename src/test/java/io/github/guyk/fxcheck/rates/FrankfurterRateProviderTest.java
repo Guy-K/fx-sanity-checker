@@ -209,7 +209,7 @@ class FrankfurterRateProviderTest {
 
   @Test
   void latest_whenTheBaseCurrencyIsUnknown_throwsUnavailable() {
-    respond(EUR, "{\"base\":\"XYZ\",\"date\":\"2026-12-01\",\"rates\":{}}");
+    respond(EUR, "{\"base\":\"XYZ\",\"date\":\"2026-12-01\",\"rates\":{\"USD\":1.1}}");
 
     assertUnavailable(() -> provider.latest(EUR));
     server.verify();
