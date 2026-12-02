@@ -1,7 +1,36 @@
 spring:
   application:
     name: fx-sanity-checker
+  mvc:
+    problemdetails:
+      enabled: true
+  web:
+    error:
+      include-binding-errors: never
+      include-exception: false
+      include-message: never
+      include-path: never
+      include-stacktrace: never
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: false
+      show-details: never
+  endpoints:
+    jmx:
+      exposure:
+        include: health
+    web:
+      exposure:
+        include: health
 
 fxcheck:
   frankfurter:
     base-url: https://api.frankfurter.dev/v1
+  policy:
+    max-spread-bps: 20
+    max-deviation-bps: 100
+    max-quote-age: 5m
+    max-reference-age-days: 4
