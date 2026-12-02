@@ -1,6 +1,6 @@
 # FX Rate Sanity Checker: build plan
 
-A small Java 21 / Spring Boot service that checks FX quotes against ECB reference rates, built with Cursor's agent inside guardrails: tests first, google-java-format, coverage and mutation gates, static analysis, security scanning and AI reviewers on every pull request. Built in about a day for the BNY interview (Thu 3 Dec 2026), so the interview story is **how it was built**, not the app.
+A small Java 25 / Spring Boot service that checks FX quotes against ECB reference rates, built with Cursor's agent inside guardrails: tests first, google-java-format, coverage and mutation gates, static analysis, security scanning and AI reviewers on every pull request. Built in about a day for the BNY interview (Thu 3 Dec 2026), so the interview story is **how it was built**, not the app.
 
 This file is the source of truth for the Cursor agent. Work one milestone at a time, in order.
 
@@ -21,7 +21,7 @@ This file is the source of truth for the Cursor agent. Work one milestone at a t
 
 | Area | Choice | Why |
 |---|---|---|
-| Starting template | Spring Initializr (start.spring.io): Maven, Java 21, latest GA Spring Boot 4.x | Standard, quick, what BNY-style teams use |
+| Starting template | Spring Initializr (start.spring.io): Maven, Java 25, latest GA Spring Boot 4.x | Standard, quick, what BNY-style teams use |
 | Build | **Maven** with the Maven wrapper (`./mvnw`) | Used at ION and on the CV; simplest for Spring Boot |
 | Language features | Records, sealed interfaces, pattern-matching `switch`, `java.time` with an injected `Clock`, `BigDecimal` for rates | Modern Java, testable, correct money maths |
 | Formatting | **google-java-format** through the Spotless Maven plugin; `spotless:check` fails the build | One formatter, enforced in CI and a pre-commit hook |
@@ -39,11 +39,11 @@ Plugin and library versions: use the latest stable release from Maven Central fo
 
 ## 3. Set-up (Guy, about 30 to 45 minutes, before any agent work)
 
-1. **Java 21**: `java -version` should show 21. If not: `brew install --cask temurin@21`.
+1. **Java 25**: `java -version` should show 25. If not: `brew install --cask temurin@25`.
 2. **Cursor**: subscribe (Pro is enough), install, sign in. Settings: Agent mode, a strong model for planning (e.g. Claude Sonnet or GPT class), Auto for small edits.
 3. **Generate the project** at start.spring.io:
    - Project: Maven. Language: Java. Spring Boot: latest GA 4.x (not SNAPSHOT or M).
-   - Group: `io.github.guyk`. Artifact: `fx-sanity-checker`. Package name: `io.github.guyk.fxcheck`. Packaging: Jar. Java: 21.
+   - Group: `io.github.guyk`. Artifact: `fx-sanity-checker`. Package name: `io.github.guyk.fxcheck`. Packaging: Jar. Java: 25.
    - Dependencies: **Spring Web**, **Validation**, **Spring Boot Actuator**.
    - Generate, unzip, then copy everything from this kit into the project root (keep the folder structure: `AGENTS.md`, `.cursor/`, `.github/`, `.githooks/`, `docs/`, `.coderabbit.yaml`, `.editorconfig`). Replace the generated `README.md` with the kit's.
 4. **GitHub**: create a **public** repo `fx-sanity-checker`, then:
@@ -169,7 +169,7 @@ Then you: fill in your columns honestly, tag `v0.1.0`, and rehearse the story be
 
 ## 7. The two-minute interview story
 
-1. **What:** "This week I built a small FX quote sanity checker in Java 21 and Spring Boot, to try Cursor's agent on a Java codebase with proper guardrails."
+1. **What:** "This week I built a small FX quote sanity checker in Java 25 and Spring Boot, to try Cursor's agent on a Java codebase with proper guardrails."
 2. **How AI was used:** a rules file and a milestone plan the agent works from; tests first; the agent runs the build itself.
 3. **How quality was kept:** google-java-format, JaCoCo and PIT mutation gates (mutation testing checks the AI's tests actually catch bugs), SpotBugs and FindSecBugs, CodeQL, then AI reviewers (my own security, test and quality review rules in Cursor, plus CodeRabbit on each PR), and I approve every merge.
 4. **One concrete catch:** pick a real example from the AI log (something the agent got wrong, or a reviewer caught).
