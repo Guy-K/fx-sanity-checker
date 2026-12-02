@@ -33,6 +33,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -109,6 +110,22 @@ class RatesAndQuotesApiTest {
     verify(rates).latest(EUR);
   }
 
+  @ParameterizedTest(name = "base {0}")
+  @ValueSource(strings = {"USD", "usd"})
+  void latest_acceptsUsdInEitherCase(String base) throws Exception {
+    ReferenceRates book =
+        new ReferenceRates(USD, REFERENCE_DATE, Map.of(EUR, new BigDecimal("0.9178")));
+    when(rates.latest(USD)).thenReturn(book);
+
+    JsonNode body = ok(get("/api/v1/rates/latest").param("base", base));
+
+    assertThat(body.path("base").asString()).isEqualTo("USD");
+    assertThat(body.path("date").asString()).isEqualTo("2026-12-01");
+    assertThat(body.path("rates").path("EUR").decimalValue()).isEqualByComparingTo("0.9178");
+    verify(rates).latest(USD);
+    verifyNoMoreInteractions(rates);
+  }
+
   @Test
   void latest_ignoresAUrlSuppliedOnTheRequest() throws Exception {
     when(rates.latest(EUR)).thenReturn(eurBook());
@@ -174,6 +191,36 @@ class RatesAndQuotesApiTest {
     assertDecimal(body, "deviationBps", expected.deviationBps());
     verify(rates).latest(EUR);
     verifyNoMoreInteractions(rates);
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("quoteAges")
+  void check_appliesTheQuoteAgeRules(String name, String timestamp, String status, String code)
+      throws Exception {
+    when(rates.latest(EUR)).thenReturn(eurBook());
+
+    JsonNode body =
+        ok(
+            post("/api/v1/quotes/check")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(quote("\"EURUSD\"", "1.0841", "1.0843", "\"" + timestamp + "\"")));
+
+    assertThat(body.path("status").asString()).as(name).isEqualTo(status);
+    if (code == null) {
+      assertThat(body.path("findings")).isEmpty();
+    } else {
+      assertThat(body.path("findings")).hasSize(1);
+      assertThat(body.path("findings").get(0).path("code").asString()).isEqualTo(code);
+    }
+    verify(rates).latest(EUR);
+  }
+
+  static Stream<Arguments> quoteAges() {
+    return Stream.of(
+        Arguments.of("five seconds ahead", "2026-12-02T10:15:35Z", "PASS", null),
+        Arguments.of("six seconds ahead", "2026-12-02T10:15:36Z", "FAIL", "FUTURE_QUOTE"),
+        Arguments.of("five minutes old", "2026-12-02T10:10:30Z", "PASS", null),
+        Arguments.of("six minutes old", "2026-12-02T10:09:30Z", "WARN", "STALE_QUOTE"));
   }
 
   @Test
