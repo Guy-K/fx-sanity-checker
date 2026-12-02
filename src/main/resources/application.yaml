@@ -1,3 +1,7 @@
 spring:
   application:
     name: fx-sanity-checker
+
+fxcheck:
+  frankfurter:
+    base-url: https://api.frankfurter.dev/v1
