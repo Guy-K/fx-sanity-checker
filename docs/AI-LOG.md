@@ -198,6 +198,7 @@ How the Cursor agent and the AI reviewers were used on each milestone. The agent
 **Quality review**
 
 - Accepted the nit: `parse_series` checked for two observations on one date after `json.loads`. Object keys are unique, and a key that parses is one calendar day, so that check could not run. It is gone. `daily_moves` still rejects a duplicate date, because it takes a list. `ruff check`, `ruff format --check` and `pytest analysis` were run again.
+- CodeRabbit on the pull request, three comments, all three changed. `b"\xff"` used to raise `UnicodeDecodeError` from `json.loads` and print a traceback; it is now the same "not valid JSON" message and exit 1. A reset or `IncompleteRead` during the body read is "could not be read", and the timeout and HTTP-status messages are unchanged. The default client no longer follows a 301, 302, 303, 307 or 308: the handler raises before a second request and before reading the redirect body, including a redirect that stays on `api.frankfurter.dev`. Tests still do not open a socket. `pytest analysis` is 82 tests. `./mvnw -B spotless:apply verify` passed; no Java source changed.
 
 ## Takeaways (for the interview)
 
