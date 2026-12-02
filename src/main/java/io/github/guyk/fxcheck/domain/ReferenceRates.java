@@ -9,8 +9,8 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * ECB-style reference rates quoted against one base currency. The base itself is not stored; its
- * rate is 1 by construction.
+ * ECB-style reference rates quoted against one base currency. The base is not an entry in the map.
+ * Every stored rate is positive.
  */
 public record ReferenceRates(Currency base, LocalDate date, Map<Currency, BigDecimal> rates) {
 
@@ -20,6 +20,12 @@ public record ReferenceRates(Currency base, LocalDate date, Map<Currency, BigDec
     Objects.requireNonNull(base, "base");
     Objects.requireNonNull(date, "date");
     rates = Map.copyOf(Objects.requireNonNull(rates, "rates"));
+    for (Map.Entry<Currency, BigDecimal> entry : rates.entrySet()) {
+      if (entry.getValue().signum() <= 0) {
+        throw new InvalidReferenceRateException(
+            "Reference rate for " + entry.getKey().getCurrencyCode() + " must be positive");
+      }
+    }
   }
 
   /**

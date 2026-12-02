@@ -116,6 +116,26 @@ class ReferenceRatesTest {
   }
 
   @Test
+  void constructor_rejectsAZeroOrNegativeRate() {
+    assertThatThrownBy(() -> rates(Map.of(USD, BigDecimal.ZERO)))
+        .isInstanceOf(InvalidReferenceRateException.class)
+        .isInstanceOf(DomainException.class)
+        .hasMessage("Reference rate for USD must be positive");
+    assertThatThrownBy(() -> rates(Map.of(USD, new BigDecimal("0.00"))))
+        .isInstanceOf(InvalidReferenceRateException.class);
+    assertThatThrownBy(() -> rates(Map.of(JPY, new BigDecimal("-1.1"))))
+        .isInstanceOf(InvalidReferenceRateException.class)
+        .hasMessage("Reference rate for JPY must be positive");
+  }
+
+  @Test
+  void crossRate_roundsATinyPositiveRateToZero() {
+    ReferenceRates rates = rates(Map.of(USD, new BigDecimal("0.0000004")));
+
+    assertThat(rates.crossRate(EUR, USD)).isEqualTo(new BigDecimal("0.000000"));
+  }
+
+  @Test
   void constructor_rejectsNullsAndNullRates() {
     assertThatThrownBy(() -> new ReferenceRates(null, DATE, Map.of()))
         .isInstanceOf(NullPointerException.class);

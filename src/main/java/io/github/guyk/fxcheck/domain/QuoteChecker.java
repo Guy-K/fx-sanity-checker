@@ -70,17 +70,19 @@ public final class QuoteChecker {
                 "Spread is wider than the configured limit"));
       }
       referenceRate = reference.crossRate(quote.pair().base(), quote.pair().quote());
-      deviationBps =
-          mid.subtract(referenceRate)
-              .abs()
-              .divide(referenceRate, MathContext.DECIMAL64)
-              .multiply(TEN_THOUSAND);
-      if (deviationBps.compareTo(new BigDecimal(policy.maxDeviationBps())) > 0) {
-        findings.add(
-            finding(
-                Finding.Code.DEVIATION_TOO_LARGE,
-                Finding.Severity.FAIL,
-                "Mid deviates from the reference rate by more than the configured limit"));
+      if (referenceRate.signum() > 0) {
+        deviationBps =
+            mid.subtract(referenceRate)
+                .abs()
+                .divide(referenceRate, MathContext.DECIMAL64)
+                .multiply(TEN_THOUSAND);
+        if (deviationBps.compareTo(new BigDecimal(policy.maxDeviationBps())) > 0) {
+          findings.add(
+              finding(
+                  Finding.Code.DEVIATION_TOO_LARGE,
+                  Finding.Severity.FAIL,
+                  "Mid deviates from the reference rate by more than the configured limit"));
+        }
       }
     }
 

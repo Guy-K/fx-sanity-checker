@@ -5,8 +5,9 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Outcome of a quote check. The numeric fields are null when bid or ask is not positive, because
- * the spread and deviation are not meaningful then.
+ * Outcome of a quote check. Mid, the reference rate, spread and deviation are null when bid or ask
+ * is not positive. Deviation is also null when the reference rate rounds to zero, because dividing
+ * by it is undefined.
  */
 public record QuoteCheckResult(
     Status status,

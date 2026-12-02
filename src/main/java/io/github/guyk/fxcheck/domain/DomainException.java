@@ -2,7 +2,7 @@ package io.github.guyk.fxcheck.domain;
 
 /** Base for failures that callers can map to a client error. */
 public abstract sealed class DomainException extends RuntimeException
-    permits InvalidCurrencyPairException, UnknownCurrencyException {
+    permits InvalidCurrencyPairException, InvalidReferenceRateException, UnknownCurrencyException {
 
   private static final long serialVersionUID = 1L;
 
