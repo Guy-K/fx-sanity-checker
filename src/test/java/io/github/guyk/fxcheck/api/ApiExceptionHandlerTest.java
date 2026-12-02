@@ -5,7 +5,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.guyk.fxcheck.domain.InvalidCurrencyPairException;
 import io.github.guyk.fxcheck.domain.UnknownCurrencyException;
 import java.net.URI;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.http.ProblemDetail;
 import org.springframework.mock.web.MockHttpServletRequest;
 
@@ -31,75 +35,24 @@ class ApiExceptionHandlerTest {
     assertThat(detail.getInstance()).isEqualTo(URI.create("/api/v1/quotes/check"));
   }
 
-  @Test
-  void aBlankDomainMessageBecomesAGenericDetail() {
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("messagesThatMustNotBeCopied")
+  void aDomainMessageThatCouldLeakBecomesAGenericDetail(String name, String message) {
     ProblemDetail detail =
         (ProblemDetail)
-            handler.domainFailure(new UnknownCurrencyException("  "), request).getBody();
+            handler.domainFailure(new UnknownCurrencyException(message), request).getBody();
 
-    assertThat(detail.getDetail()).isEqualTo("The request is not valid");
+    assertThat(detail.getDetail()).as(name).isEqualTo("The request is not valid");
   }
 
-  @Test
-  void aDomainMessageWithALineBreakBecomesAGenericDetail() {
-    ProblemDetail detail =
-        (ProblemDetail)
-            handler
-                .domainFailure(new UnknownCurrencyException("No reference rate\nfor USD"), request)
-                .getBody();
-
-    assertThat(detail.getDetail()).isEqualTo("The request is not valid");
-  }
-
-  @Test
-  void aDomainMessageThatNamesATypeBecomesAGenericDetail() {
-    ProblemDetail detail =
-        (ProblemDetail)
-            handler
-                .domainFailure(new UnknownCurrencyException("Boom Exception"), request)
-                .getBody();
-
-    assertThat(detail.getDetail()).isEqualTo("The request is not valid");
-    assertThat(detail.getDetail()).doesNotContain("Exception");
-  }
-
-  @Test
-  void aNullDomainMessageBecomesAGenericDetail() {
-    ProblemDetail detail =
-        (ProblemDetail)
-            handler.domainFailure(new UnknownCurrencyException(null), request).getBody();
-
-    assertThat(detail.getDetail()).isEqualTo("The request is not valid");
-  }
-
-  @Test
-  void aDomainMessageWithACarriageReturnBecomesAGenericDetail() {
-    ProblemDetail detail =
-        (ProblemDetail)
-            handler.domainFailure(new UnknownCurrencyException("bad\rrate"), request).getBody();
-
-    assertThat(detail.getDetail()).isEqualTo("The request is not valid");
-  }
-
-  @Test
-  void aDomainMessageThatNamesAJdkTypeBecomesAGenericDetail() {
-    ProblemDetail detail =
-        (ProblemDetail)
-            handler
-                .domainFailure(new UnknownCurrencyException("java.util.Currency"), request)
-                .getBody();
-
-    assertThat(detail.getDetail()).isEqualTo("The request is not valid");
-  }
-
-  @Test
-  void aDomainMessageThatNamesAPackageBecomesAGenericDetail() {
-    ProblemDetail detail =
-        (ProblemDetail)
-            handler
-                .domainFailure(new UnknownCurrencyException("org.example.Secret"), request)
-                .getBody();
-
-    assertThat(detail.getDetail()).isEqualTo("The request is not valid");
+  static Stream<Arguments> messagesThatMustNotBeCopied() {
+    return Stream.of(
+        Arguments.of("blank", "  "),
+        Arguments.of("line break", "No reference rate\nfor USD"),
+        Arguments.of("exception word", "Boom Exception"),
+        Arguments.of("null", null),
+        Arguments.of("carriage return", "bad\rrate"),
+        Arguments.of("jdk type", "java.util.Currency"),
+        Arguments.of("package name", "org.example.Secret"));
   }
 }
