@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FX sanity checker — interview sheets</title>
+<style>
+  :root {
+    --ink: #1a1814;
+    --muted: #5c564c;
+    --line: #1a1814;
+    --hair: #cfcabe;
+    --wash: #f4f1ea;
+    --say: #f7f3ea;
+    --paper: #fff;
+  }
+
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+  html { font-size: 10.5pt; }
+
+  body {
+    margin: 0;
+    color: var(--ink);
+    background: #e6e2d8;
+    font-family: "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif;
+    line-height: 1.35;
+  }
+
+  .screen-only {
+    max-width: 210mm;
+    margin: 16px auto 0;
+    padding: 10px 14px;
+    background: var(--ink);
+    color: #f4f1ea;
+    font-family: "Segoe UI", Helvetica, Arial, sans-serif;
+    font-size: 10pt;
+    line-height: 1.4;
+  }
+
+  .screen-only button {
+    margin-left: 8px;
+    font: inherit;
+    background: #f4f1ea;
+    color: var(--ink);
+    border: 0;
+    padding: 4px 10px;
+    cursor: pointer;
+  }
+
+  .sheet {
+    width: 210mm;
+    height: 297mm;
+    margin: 12px auto;
+    padding: 11mm 12mm 10mm;
+    background: var(--paper);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+    overflow: hidden;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .sheet:last-child { page-break-after: auto; break-after: auto; }
+
+  header.top { margin-bottom: 4mm; }
+
+  .kicker {
+    margin: 0 0 1mm;
+    font-family: "Segoe UI", Helvetica, Arial, sans-serif;
+    font-size: 8pt;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 20pt;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    line-height: 1.05;
+  }
+
+  .dek { margin: 1.5mm 0 0; color: var(--muted); }
+
+  .say {
+    margin: 3mm 0;
+    padding: 2.2mm 3.5mm;
+    background: var(--say);
+    border-left: 2.5px solid var(--ink);
+  }
+
+  .say p { margin: 0; }
+  .say strong { font-weight: 600; }
+
+  h2 {
+    margin: 0 0 0.6mm;
+    font-size: 11.5pt;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  p { margin: 0; }
+
+  .muted { color: var(--muted); }
+
+  /* Pipeline spine */
+  ol.flow { list-style: none; margin: 0; padding: 0; }
+
+  ol.flow > li {
+    display: grid;
+    grid-template-columns: 8mm 1fr;
+    column-gap: 3mm;
+    position: relative;
+    padding-bottom: 2.4mm;
+  }
+
+  ol.flow > li::before {
+    content: "";
+    position: absolute;
+    left: 3.6mm;
+    top: 7mm;
+    bottom: 0;
+    width: 1px;
+    background: var(--ink);
+  }
+
+  ol.flow > li:last-child::before { display: none; }
+
+  .num {
+    width: 7.2mm;
+    height: 7.2mm;
+    margin-top: 0.4mm;
+    border: 1px solid var(--ink);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "Segoe UI", Helvetica, Arial, sans-serif;
+    font-size: 8.5pt;
+    font-weight: 600;
+    background: white;
+    position: relative;
+    z-index: 1;
+  }
+
+  .card {
+    border: 1px solid var(--ink);
+    padding: 1.8mm 3mm 2mm;
+  }
+
+  .card .hint {
+    margin-top: 0.8mm;
+    font-style: italic;
+  }
+
+  .pills, .gates {
+    display: grid;
+    gap: 1.6mm;
+    margin-top: 1.4mm;
+  }
+
+  .pills { grid-template-columns: repeat(4, 1fr); }
+  .gates { grid-template-columns: 1fr 1fr; }
+
+  .pill, .gate {
+    border: 1px solid var(--hair);
+    background: var(--wash);
+    padding: 1.2mm 2mm;
+    font-size: 9pt;
+    line-height: 1.3;
+  }
+
+  .pill b, .gate b {
+    display: block;
+    font-family: "Segoe UI", Helvetica, Arial, sans-serif;
+    font-size: 8pt;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  /* Application diagram */
+  .ends {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 2mm;
+  }
+
+  .health {
+    margin: 1.4mm 0 0;
+    font-size: 9.5pt;
+  }
+
+  .end, .band, .side, .py {
+    border: 1px solid var(--ink);
+    padding: 1.8mm 2.6mm 2mm;
+  }
+
+  .end .verb, .band .tag, .side .tag, .py .tag, .term dt, .ask .q {
+    font-family: "Segoe UI", Helvetica, Arial, sans-serif;
+    font-size: 7.5pt;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .end p, .band p, .side li, .py p { font-size: 9.5pt; }
+
+  .join {
+    display: flex;
+    align-items: center;
+    gap: 2mm;
+    margin: 2.4mm 0 2.2mm;
+    color: var(--muted);
+    font-family: "Segoe UI", Helvetica, Arial, sans-serif;
+    font-size: 8pt;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .join::before, .join::after {
+    content: "";
+    height: 1px;
+    background: var(--ink);
+    flex: 1;
+  }
+
+  .stack { display: grid; gap: 1.6mm; }
+
+  .band .tag { display: block; margin-bottom: 0.4mm; }
+
+  .split {
+    display: grid;
+    grid-template-columns: 68mm 1fr;
+    gap: 2.5mm;
+    margin-top: 2.4mm;
+  }
+
+  .side ol, .side ul { margin: 1mm 0 0; padding-left: 4mm; }
+  .side li { margin: 0.4mm 0; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 1mm;
+    font-size: 8.5pt;
+  }
+
+  th, td {
+    text-align: left;
+    vertical-align: top;
+    padding: 0.7mm 1.4mm;
+    border-bottom: 1px solid var(--hair);
+  }
+
+  th {
+    font-family: "Segoe UI", Helvetica, Arial, sans-serif;
+    font-size: 7.5pt;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-weight: 700;
+    border-bottom: 1px solid var(--ink);
+  }
+
+  td.sev { font-family: "Segoe UI", Helvetica, Arial, sans-serif; font-weight: 700; font-size: 8pt; white-space: nowrap; }
+
+  .py { margin-top: 2.4mm; }
+
+  /* Terms */
+  .cols {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4mm;
+  }
+
+  .term { margin: 0; }
+  .term div { margin: 0 0 1.7mm; }
+
+  #terms { line-height: 1.28; }
+  #terms header.top { margin-bottom: 2.2mm; }
+  #terms h1 { font-size: 18pt; }
+  #terms .term div { margin-bottom: 1.05mm; }
+  #terms ol.asks { margin-top: 1.4mm; }
+  #terms ol.asks li { margin-bottom: 0.9mm; }
+  #terms footer.foot { margin-top: 1.8mm; }
+  .term dt { margin: 0; }
+  .term dd { margin: 0; }
+
+  ol.asks { list-style: none; margin: 2mm 0 0; padding: 0; counter-reset: ask; }
+
+  ol.asks li {
+    display: grid;
+    grid-template-columns: 6mm 1fr;
+    gap: 1.5mm;
+    margin: 0 0 1.6mm;
+    break-inside: avoid;
+  }
+
+  ol.asks li::before {
+    counter-increment: ask;
+    content: counter(ask);
+    font-family: "Segoe UI", Helvetica, Arial, sans-serif;
+    font-weight: 700;
+    font-size: 9pt;
+  }
+
+  footer.foot {
+    margin-top: 3mm;
+    padding-top: 1.5mm;
+    border-top: 1px solid var(--ink);
+    font-family: "Segoe UI", Helvetica, Arial, sans-serif;
+    font-size: 8pt;
+    color: var(--muted);
+    letter-spacing: 0.02em;
+  }
+
+  code {
+    font-family: "Iowan Old Style", Palatino, Georgia, serif;
+    font-style: italic;
+  }
+
+  @media print {
+    body { background: white; }
+    .screen-only { display: none !important; }
+    .sheet {
+      margin: 0;
+      box-shadow: none;
+      width: auto;
+      height: auto;
+      min-height: 0;
+      padding: 0;
+      overflow: visible;
+    }
+    @page { size: A4; margin: 11mm 12mm 10mm; }
+  }
+</style>
+</head>
+<body>
+
+<div class="screen-only">
+  Three A4 pages. Use the browser print dialog and keep background graphics on, so the tinted boxes print.
+  <button type="button" onclick="window.print()">Print</button>
+  <div>To amend later: edit the words in this file. Each numbered step, endpoint and term is its own block. Copy a block to add one, then print again. There is no build step.</div>
+</div>
+
+<!-- Sheet 1. Pipeline. Copy an <li> to add a step. -->
+<section class="sheet" id="pipeline">
+  <header class="top">
+    <p class="kicker">Sheet 1 of 3 · Build pipeline</p>
+    <h1>How a change gets in</h1>
+    <p class="dek">Java 25, Spring Boot, Maven wrapper. One day, one public repo. The story is this path.</p>
+  </header>
+
+  <div class="say">
+    <p><strong>Open with:</strong> I built a small FX quote checker to see Cursor’s agent on a Java codebase with gates that can fail the build. The agent writes. The gates and I decide.</p>
+  </div>
+
+  <ol class="flow">
+    <li>
+      <span class="num">1</span>
+      <div class="card">
+        <h2>Spec, before any code</h2>
+        <p><code>AGENTS.md</code> sets the rules. <code>docs/PLAN.md</code> is one milestone at a time. <code>.cursor/rules</code> covers Java, tests, and three reviews: security, tests, quality.</p>
+        <p class="hint">“I name the milestone. The agent does not pick the next one.”</p>
+      </div>
+    </li>
+    <li>
+      <span class="num">2</span>
+      <div class="card">
+        <h2>A branch, never main</h2>
+        <p>Name like <code>m2-domain</code>. Main moves only through a pull request.</p>
+      </div>
+    </li>
+    <li>
+      <span class="num">3</span>
+      <div class="card">
+        <h2>Tests, then code, then the build</h2>
+        <div class="pills">
+          <div class="pill"><b>Tests first</b>JUnit 5, AssertJ, a fixed clock</div>
+          <div class="pill"><b>Then code</b>Only what that milestone named</div>
+          <div class="pill"><b>mvn verify</b>Format, tests, coverage, SpotBugs</div>
+          <div class="pill"><b>Then PIT</b>Domain only. Separate command</div>
+        </div>
+        <p class="hint">“<code>verify</code> fails the build on format, a red test, JaCoCo under 80% lines or 70% branches, or a SpotBugs finding. ArchUnit runs with the tests: <code>domain</code> must not import Spring. PIT mutates the domain and demands a score of at least 70%. It is not inside <code>verify</code>.”</p>
+      </div>
+    </li>
+    <li>
+      <span class="num">4</span>
+      <div class="card">
+        <h2>I read the diff</h2>
+        <p class="hint">“If I cannot explain a line, it does not go in.”</p>
+      </div>
+    </li>
+    <li>
+      <span class="num">5</span>
+      <div class="card">
+        <h2>Pull request</h2>
+        <div class="gates">
+          <div class="gate"><b>CI · Java</b><code>verify</code>, then PIT, then the JaCoCo, PIT and SpotBugs reports as an artefact.</div>
+          <div class="gate"><b>CI · Python</b>ruff and pytest when <code>analysis/</code> exists. The tests read a fixture.</div>
+          <div class="gate"><b>Dependency review</b>A high-severity advisory fails the pull request.</div>
+          <div class="gate"><b>CodeRabbit</b>I comment <code>@coderabbitai review</code>. Public repo, manual reviews.</div>
+        </div>
+        <p class="hint">“The three Cursor review rules ran on M4 and M6. On M1 to M3 I read the diff and did not run them. CodeQL is GitHub’s default setup in the plan; this repo has no CodeQL workflow. The pre-commit hook runs <code>spotless:check</code> once <code>core.hooksPath</code> is <code>.githooks</code>.”</p>
+      </div>
+    </li>
+    <li>
+      <span class="num">6</span>
+      <div class="card">
+        <h2>I merge</h2>
+        <p>Dependabot opens weekly pull requests for Maven, GitHub Actions and pip. They take this same path.</p>
+        <p class="hint">“M5 was skipped: no batch, no per-pair limits, no per-check log. The agent merged M4, which I had not meant to allow. I say both before anyone asks.”</p>
+      </div>
+    </li>
+  </ol>
+
+  <footer class="foot">fx-sanity-checker · sheet 1 of 3 · edit docs/interview-sheets.html and print again</footer>
+</section>
+
+<!-- Sheet 2. Application. Copy an .end or .band to extend the picture. -->
+<section class="sheet" id="application">
+  <header class="top">
+    <p class="kicker">Sheet 2 of 3 · Application</p>
+    <h1>What runs when a quote arrives</h1>
+    <p class="dek">A sanity check against the ECB reference rate for that day. Published once per working day, around 16:00 CET, through Frankfurter. Cached 15 minutes in this process.</p>
+  </header>
+
+  <div class="say">
+    <p><strong>Point at this:</strong> Cross rates and quote checks both use the euro book. GBP/JPY is yen-per-euro divided by pounds-per-euro. <code>GET /rates/latest</code> is the call that takes another base.</p>
+  </div>
+
+  <div class="ends">
+    <article class="end">
+      <div class="verb">GET /rates/latest</div>
+      <p><code>?base=EUR</code>. Any ISO 4217 code. That base is the Frankfurter book.</p>
+    </article>
+    <article class="end">
+      <div class="verb">GET /rates/cross</div>
+      <p><code>?from=GBP&amp;to=JPY</code>. Always crossed through EUR. Scale 6, half-even.</p>
+    </article>
+    <article class="end">
+      <div class="verb">POST /quotes/check</div>
+      <p>Pair, bid, ask, timestamp. Also the euro book, even when the pair has no euro in it.</p>
+    </article>
+  </div>
+  <p class="health">Health stays off this path: <code>/actuator/health</code> only. Info, env and liveness are not exposed.</p>
+
+  <div class="join">Into the service</div>
+
+  <div class="stack">
+    <article class="band">
+      <span class="tag">1 · Boundary · api</span>
+      <p>Bean Validation before the method runs. Known currency, two different currencies on a pair or a cross, bid and ask scale from −16 to 16. JSON numbers are <code>BigDecimal</code>. The request cannot choose the outbound host.</p>
+    </article>
+    <article class="band">
+      <span class="tag">2 · Domain · no Spring</span>
+      <p><code>CurrencyPair.parse</code> takes <code>EURUSD</code> or <code>EUR/USD</code>. <code>crossRate</code>: from is the base, use the stored rate; to is the base, take the reciprocal; otherwise divide. <code>QuoteChecker</code> takes a <code>Clock</code>. Mid is (bid + ask) / 2. A figure equal to the limit passes. The worst finding wins: FAIL beats WARN, and no findings is PASS.</p>
+    </article>
+    <article class="band">
+      <span class="tag">3 · Frankfurter client · rates</span>
+      <p>Implements <code>ReferenceRateProvider</code>. One cache entry per base, fresh for 15 minutes on the injected clock; at 15 minutes it fetches again. Connect timeout 2 seconds, read timeout 5 seconds. Base URL from <code>fxcheck.frankfurter.base-url</code>. The currency is only the <code>from</code> query parameter. A failed call is not cached.</p>
+    </article>
+    <article class="band">
+      <span class="tag">4 · Frankfurter v1 · ECB book</span>
+      <p>Upstream errors, timeouts, a bad body and a rate that is not positive become one sentence: “Reference rates are unavailable.” Stayed on v1. The v2 book is a different shape and includes codes that are not ISO 4217.</p>
+    </article>
+  </div>
+
+  <div class="split">
+    <article class="side">
+      <span class="tag">What the caller gets</span>
+      <ul>
+        <li><b>200</b> — the check result, including FAIL. A zero price leaves the ratios empty.</li>
+        <li><b>400</b> — bad input, or a positive-price pair missing from the book. Problem detail.</li>
+        <li><b>502</b> — rates unavailable, or a rate that is not usable. Fixed sentence.</li>
+        <li><b>500</b> — anything else. Still no stack, class name, or upstream body.</li>
+      </ul>
+    </article>
+    <article class="side">
+      <span class="tag">Rules · strict greater-than · defaults</span>
+      <table>
+        <thead>
+          <tr><th>Code</th><th>Fires when</th><th>Level</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>NON_POSITIVE_PRICE</td><td>bid or ask is zero or negative. Skip the ratios.</td><td class="sev">FAIL</td></tr>
+          <tr><td>CROSSED_OR_LOCKED</td><td>ask is less than or equal to bid</td><td class="sev">FAIL</td></tr>
+          <tr><td>SPREAD_TOO_WIDE</td><td>(ask − bid) / mid × 10,000 is over 20</td><td class="sev">WARN</td></tr>
+          <tr><td>DEVIATION_TOO_LARGE</td><td>abs(mid − ref) / ref × 10,000 is over 100</td><td class="sev">FAIL</td></tr>
+          <tr><td>STALE_QUOTE</td><td>older than 5 minutes</td><td class="sev">WARN</td></tr>
+          <tr><td>FUTURE_QUOTE</td><td>more than 5 seconds ahead. Fixed, not in config.</td><td class="sev">FAIL</td></tr>
+          <tr><td>STALE_REFERENCE</td><td>reference date more than 4 calendar days old</td><td class="sev">WARN</td></tr>
+        </tbody>
+      </table>
+    </article>
+  </div>
+
+  <article class="py">
+    <span class="tag">Beside the service, not inside it</span>
+    <p><code>analysis/fx_anomalies.py</code>. Python 3.12, standard library only. Daily log return of one pair, sample z-score, print a day when the absolute z is over 3. Tests replay a saved fixture. The host is a constant, timeout 5 seconds, body capped at 1,000,000 bytes.</p>
+  </article>
+
+  <footer class="foot">fx-sanity-checker · sheet 2 of 3 · packages api, domain, rates, config · edit this file to change a box</footer>
+</section>
+
+<!-- Sheet 3. Terms and lines. Copy a <div> or an <li> to add one. -->
+<section class="sheet" id="terms">
+  <header class="top">
+    <p class="kicker">Sheet 3 of 3 · Terms and lines</p>
+    <h1>Words to have ready</h1>
+    <p class="dek">One line each. The numbers are the defaults in <code>application.yaml</code> unless a line says they are fixed.</p>
+  </header>
+
+  <div class="cols">
+    <dl class="term">
+      <div><dt>Base and quote</dt><dd>In EURUSD, EUR is the base and USD is the quote. The rate is dollars per one euro.</dd></div>
+      <div><dt>Bid and ask</dt><dd>Bid is the lower price, ask is the higher. Mid is (bid + ask) / 2, and the check compares the mid with the reference.</dd></div>
+      <div><dt>Basis point</dt><dd>0.01 of a percent. 100 bps is 1%. The spread limit of 20 bps is 0.20% of the mid.</dd></div>
+      <div><dt>Cross rate</dt><dd>A pair priced through a third currency. Through EUR, GBP/JPY is the yen rate divided by the pound rate.</dd></div>
+      <div><dt>ECB reference rate</dt><dd>A daily fixing, republished by Frankfurter. The checker compares a quote with that fixing.</dd></div>
+      <div><dt>Crossed and locked</dt><dd>Ask below the bid is crossed. Ask equal to the bid is locked. Both are FAIL here.</dd></div>
+      <div><dt>Stale</dt><dd>Too old to trust. A quote goes stale after 5 minutes. The reference date goes stale after 4 calendar days, and weekends count. Friday’s rate still passes on Tuesday and warns on Wednesday.</dd></div>
+      <div><dt>Half-even</dt><dd>Banker’s rounding, on the cross rate only, at six decimal places. 1.2345665 becomes 1.234566. 1.2345675 becomes 1.234568.</dd></div>
+    </dl>
+    <dl class="term">
+      <div><dt>Record and sealed type</dt><dd>The domain is records and enums. <code>DomainException</code> is sealed, with three subtypes, so the error handler’s switch is complete.</dd></div>
+      <div><dt>Clock</dt><dd>Time is injected. Tests pin <code>Clock.fixed</code>, so “now” does not move during a test.</dd></div>
+      <div><dt>BigDecimal</dt><dd>Decimal arithmetic for rates and prices. A binary float would round an FX rate the wrong way.</dd></div>
+      <div><dt>Bean Validation</dt><dd>Constraints on the request. A failing constraint returns 400 and the controller method is not called.</dd></div>
+      <div><dt>Problem detail</dt><dd>RFC 9457 body, <code>application/problem+json</code>. Validation adds an <code>errors</code> array. A domain message with a line break, or with <code>Exception</code>, <code>java.</code> or <code>org.</code>, is replaced.</dd></div>
+      <div><dt>SSRF</dt><dd>The caller must not choose the URL we fetch. The host is configuration. The currency fills the <code>from</code> parameter only.</dd></div>
+      <div><dt>JaCoCo and PIT</dt><dd>JaCoCo is coverage: 80% lines, 70% branches. The application class is left out of that check. PIT changes the domain and checks a test fails. Last full run, after the rate client, was 50 killed of 50. The API work left the domain unchanged, so PIT was not run again.</dd></div>
+      <div><dt>The other gates</dt><dd>Spotless runs google-java-format. SpotBugs, with FindSecBugs, runs at <code>verify</code>. ArchUnit locks the domain off Spring. Dependency review blocks a high-severity advisory. Dependabot opens the update pull requests.</dd></div>
+    </dl>
+  </div>
+
+  <ol class="asks">
+    <li><div><b>What is it?</b> One quote in. PASS, WARN or FAIL out, against that day’s ECB rate. Personal project, finished in a day.</div></li>
+    <li><div><b>Where did the agent help?</b> The test tables and the straight translation of a milestone that was already specific. The plan did the thinking.</div></li>
+    <li><div><b>A catch.</b> A negative reference rate made the deviation negative, so the 100 bps rule never fired and a bad quote could PASS. The constructor now rejects a rate that is not positive. A rate that rounds to 0.000000 was the follow-up, because it cannot be a divisor.</div></li>
+    <li><div><b>Another catch.</b> The API tests were green while a negative spread limit would warn on every quote, and while no test had posted a stale or future timestamp through the controller.</div></li>
+    <li><div><b>A zero bid.</b> HTTP 200, status FAIL, ratios empty. The euro book is still loaded. The pair is read from that book only when both prices are positive, so a missing currency on a zero bid stays 200.</div></li>
+    <li><div><b>What I left.</b> Two cache misses can both call Frankfurter. Plain <code>http</code> is allowed so a local stub works. The z-score includes the outlier, so one shock is pulled toward the mean, and the saved 90-day EURGBP window flags nothing at 3. <code>crossRate</code> of a currency with itself throws, and the checker never asks.</div></li>
+    <li><div><b>On a team.</b> Run the three review rules on every milestone. Do not let the agent merge. Pin ruff and pytest. Decide Frankfurter v2 before v1 is removed: on 2 Dec 2026 the two books disagreed on GBP, 0.83385 against 0.83471.</div></li>
+    <li><div><b>Security, in one breath.</b> Validate at the edge, reject an unknown currency, take the outbound URL from configuration, set timeouts, return a problem detail with no stack and no upstream body, expose health only, and keep secrets out of the repo.</div></li>
+  </ol>
+
+  <footer class="foot">fx-sanity-checker · sheet 3 of 3 · edit this file · the last three columns of docs/AI-LOG.md are still yours</footer>
+</section>
+
+</body>
+</html>
