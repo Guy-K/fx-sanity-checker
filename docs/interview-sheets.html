@@ -520,20 +520,20 @@
   </header>
 
   <div class="say">
-    <p><strong>Point at this:</strong> Cross rates and quote checks both use the euro book. GBP/JPY is yen-per-euro divided by pounds-per-euro. <code>GET /rates/latest</code> is the call that takes another base.</p>
+    <p><strong>Point at this:</strong> Cross rates and quote checks both use the euro book. GBP/JPY is yen-per-euro divided by pounds-per-euro. <code>GET /api/v1/rates/latest</code> is the call that takes another base.</p>
   </div>
 
   <div class="ends">
     <article class="end">
-      <div class="verb">GET /rates/latest</div>
+      <div class="verb">GET /api/v1/rates/latest</div>
       <p><code>?base=EUR</code>. Any ISO 4217 code. That base is the Frankfurter book.</p>
     </article>
     <article class="end">
-      <div class="verb">GET /rates/cross</div>
+      <div class="verb">GET /api/v1/rates/cross</div>
       <p><code>?from=GBP&amp;to=JPY</code>. Always crossed through EUR. Scale 6, half-even.</p>
     </article>
     <article class="end">
-      <div class="verb">POST /quotes/check</div>
+      <div class="verb">POST /api/v1/quotes/check</div>
       <p>Pair, bid, ask, timestamp. Also the euro book, even when the pair has no euro in it.</p>
     </article>
   </div>
