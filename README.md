@@ -58,9 +58,10 @@ Requires Java 25. The Maven wrapper is in the repo, so a separate Maven install 
 
 The server listens on port 8080. `server.port` changes that. Reference rates are fetched from `fxcheck.frankfurter.base-url`, which defaults to `https://api.frankfurter.dev/v1`. The connect timeout is 2 seconds and the read timeout is 5 seconds. The host comes from that setting only.
 
-A packaged jar:
+A packaged jar, with the UI on `http://localhost:8080`. Without the first line, the jar has the API only:
 
 ```bash
+(cd ui && npm ci && npm run build)
 ./mvnw -B package
 java -jar target/fx-sanity-checker-0.0.1-SNAPSHOT.jar
 ```
@@ -195,7 +196,7 @@ curl -s http://localhost:8080/actuator/health
 | Dependencies | Dependabot opens weekly updates for Maven, GitHub Actions, npm under `/ui`, and pip under `/analysis`. Dependency review (`.github/workflows/dependency-review.yml`) fails a pull request on a high-severity alert. | Open a pull request. |
 | Python | ruff (E, F, I, UP, B) and pytest. The `python` CI job installs them when `analysis/` exists and runs the three commands. Tests read a saved fixture and do not call the network. | `ruff check analysis`, `ruff format --check analysis`, and `pytest analysis`. |
 | UI | Biome, `tsc`, Vitest with coverage at 80% of lines and 70% of branches, and the Vite build. Stryker runs separately on the `.ts` files in `ui/src`, mutation score at least 70%. The `ui` CI job runs them all. Tests replay responses saved from the service in `ui/test/fixtures/` and do not call the network. | In `ui/`: `npm ci`, then `npm run verify` and `npm run mutation`. Fix formatting with `npm run format`. The pre-commit hook runs `npm run lint` when a commit touches `ui/`. |
-| UI in a browser | Playwright, on a desktop, a phone and a 320 px screen, against the real service with a stand-in for Frankfurter (`ui/e2e/frankfurter.mjs`). Each page is also checked for accessibility with axe in light and dark, for sideways scrolling, and for controls smaller than 44 px. The `e2e` CI job runs it. | `./mvnw package`, then in `ui/`: `npx playwright install chromium` once, and `npm run e2e`. |
+| UI in a browser | Playwright, on a desktop, a phone and a 320 px screen, against the packaged jar with a stand-in for Frankfurter (`ui/e2e/frankfurter.mjs`). Each page is also checked for accessibility with axe in light and dark, for sideways scrolling, and for controls smaller than 44 px. The `e2e` CI job runs it. | In `ui/`: `npm run build`. Then `./mvnw package`, and in `ui/`: `npx playwright install chromium` once, and `npm run e2e`. |
 
 ## How it was built
 

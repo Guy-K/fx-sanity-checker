@@ -5,8 +5,6 @@ export default defineConfig({
   plugins: [react()],
   // The Spring Boot app, so the UI and the API share one origin.
   server: { proxy: { "/api": "http://localhost:8080" } },
-  // The one the browser tests start.
-  preview: { proxy: { "/api": "http://localhost:18080" } },
   test: {
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}"],

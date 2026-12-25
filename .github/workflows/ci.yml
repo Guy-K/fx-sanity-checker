@@ -108,12 +108,12 @@ jobs:
           cache: npm
           cache-dependency-path: ui/package-lock.json
 
-      - name: Package the service (the java job runs its tests)
-        run: ./mvnw -B -ntp package -DskipTests
-
-      - name: Install
+      - name: Install and build the UI
         working-directory: ui
-        run: npm ci && npx playwright install --with-deps chromium
+        run: npm ci && npm run build && npx playwright install --with-deps chromium
+
+      - name: Package the service with the UI (the java job runs its tests)
+        run: ./mvnw -B -ntp package -DskipTests
 
       - name: Browser tests on desktop and phone screens
         working-directory: ui

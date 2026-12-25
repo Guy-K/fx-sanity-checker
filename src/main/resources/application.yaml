@@ -5,6 +5,11 @@ spring:
     problemdetails:
       enabled: true
   web:
+    resources:
+      cache:
+        cachecontrol:
+          # The browser asks each time whether the UI has changed, so a new version shows at once.
+          no-cache: true
     error:
       include-binding-errors: never
       include-exception: false

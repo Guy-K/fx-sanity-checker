@@ -86,3 +86,33 @@ test("a check can be made with the keyboard alone", async ({ page }) => {
 
   await expect(page.getByRole("heading", { name: "PASS" })).toBeFocused();
 });
+
+test("a pair chosen from the latest rates can be checked", async ({ page }) => {
+  const latest = page.getByRole("region", { name: "Latest rates" });
+  await latest.getByLabel("Rates for 1 unit of").selectOption("IDR");
+  await expect(latest.getByRole("columnheader", { name: "Rate for 1 IDR" })).toBeVisible();
+  await expectUsablePage(page);
+
+  await latest.getByLabel("Find a currency").fill("pound");
+  await latest.getByRole("button", { name: "Use IDR/GBP" }).click();
+
+  await expect(page.getByLabel("Bid")).toBeFocused();
+  await expect(page.getByLabel("Bid")).toBeInViewport();
+  await checkPrices(page, "0.00004247", "0.00004248");
+  await expect(page.getByRole("heading", { name: "PASS" })).toBeInViewport();
+});
+
+test("a search without a match says so", async ({ page }) => {
+  await page
+    .getByLabel("Find a currency")
+    .fill("a name that is much too long for a narrow phone screen");
+
+  await expect(page.getByText(/^No currency matches/)).toBeVisible();
+  await expectUsablePage(page);
+});
+
+test("the browser asks whether the page has changed", async ({ page }) => {
+  const response = await page.request.get("/");
+
+  expect(response.headers()["cache-control"]).toBe("no-cache");
+});
