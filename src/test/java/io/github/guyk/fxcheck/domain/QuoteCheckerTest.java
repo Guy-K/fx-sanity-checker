@@ -335,6 +335,41 @@ class QuoteCheckerTest {
         .containsExactly(Finding.Code.DEVIATION_TOO_LARGE);
   }
 
+  @ParameterizedTest(name = "bid {0}, ask {1}: {2}")
+  @CsvSource({"1.0009, 1.0011, PASS", "1.0008, 1.0010, PASS", "1.0009001, 1.0011001, FAIL"})
+  void check_appliesThePairDeviationLimitOnBothSidesOfItsThreshold(
+      String bid, String ask, Status expected) {
+    QuoteChecker checker =
+        new QuoteChecker(
+            CLOCK,
+            QuoteCheckPolicy.defaults(),
+            Map.of(EURUSD, policy(20, 10, Duration.ofMinutes(5), 4)));
+
+    assertThat(checker.check(quote(bid, ask, NOW), reference("1", TODAY)).status())
+        .isEqualTo(expected);
+  }
+
+  @Test
+  void check_appliesThePairAgeLimitsOnBothSidesOfTheirThresholds() {
+    QuoteChecker checker =
+        new QuoteChecker(
+            CLOCK,
+            QuoteCheckPolicy.defaults(),
+            Map.of(EURUSD, policy(20, 100, Duration.ofMinutes(1), 2)));
+    Instant onAge = NOW.minus(Duration.ofMinutes(1));
+    Quote onLimit = quote("1.0841", "1.0843", onAge);
+    Quote pastLimit = quote("1.0841", "1.0843", onAge.minusNanos(1));
+
+    assertThat(checker.check(onLimit, reference("1.0842", TODAY.minusDays(2))).findings())
+        .isEmpty();
+    assertThat(checker.check(pastLimit, reference("1.0842", TODAY.minusDays(2))).findings())
+        .extracting(Finding::code)
+        .containsExactly(Finding.Code.STALE_QUOTE);
+    assertThat(checker.check(onLimit, reference("1.0842", TODAY.minusDays(3))).findings())
+        .extracting(Finding::code)
+        .containsExactly(Finding.Code.STALE_REFERENCE);
+  }
+
   @Test
   void constructor_copiesThePairPolicies() {
     Map<CurrencyPair, QuoteCheckPolicy> pairs = new HashMap<>();

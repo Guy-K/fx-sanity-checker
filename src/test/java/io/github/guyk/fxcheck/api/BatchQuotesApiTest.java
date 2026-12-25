@@ -121,7 +121,10 @@ class BatchQuotesApiTest {
     batch(WIDE_GBP, WIDE)
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.results[0].status").value("PASS"))
-        .andExpect(jsonPath("$.results[1].status").value("WARN"));
+        .andExpect(jsonPath("$.results[0].findings.length()").value(0))
+        .andExpect(jsonPath("$.results[1].status").value("WARN"))
+        .andExpect(jsonPath("$.results[1].findings.length()").value(1))
+        .andExpect(jsonPath("$.results[1].findings[0].code").value("SPREAD_TOO_WIDE"));
   }
 
   @Test
@@ -151,6 +154,7 @@ class BatchQuotesApiTest {
     String size = "must hold between 1 and 100 quotes";
     return Stream.of(
         Arguments.of("no quotes field", "{}", "quotes", size),
+        Arguments.of("null quotes", "{\"quotes\":null}", "quotes", size),
         Arguments.of("empty list", body(), "quotes", size),
         Arguments.of("101 quotes", body(copies(101, GOOD)), "quotes", size),
         Arguments.of("null entry", body(GOOD, "null"), "quotes[1]", "must not be null"),
@@ -207,7 +211,9 @@ class BatchQuotesApiTest {
     assertThat(logged.list)
         .allSatisfy(event -> {
           assertThat(event.getLevel()).isEqualTo(Level.INFO);
-          assertThat(event.getFormattedMessage()).startsWith("Quote checked: pair=EURUSD status=");
+          assertThat(event.getFormattedMessage())
+              .startsWith("Quote checked: pair=EURUSD status=")
+              .doesNotContain("1.0950", "1.1050", "1.0999", "1.1001", NOW.toString());
           assertThat(fields(event))
               .containsOnlyKeys("pair", "status", "findings", "spreadBps", "deviationBps")
               .containsEntry("pair", "EURUSD");

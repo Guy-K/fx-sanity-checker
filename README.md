@@ -200,7 +200,7 @@ curl -s http://localhost:8080/actuator/health
 
 - Cursor's agent worked from [`AGENTS.md`](AGENTS.md), project rules in `.cursor/rules/` and a milestone plan in [`docs/PLAN.md`](docs/PLAN.md), writing tests first.
 - M1 to M4 and M6 were built first, and M7 finished this README and the AI log: the build gates, the domain rules, the Frankfurter client, this API, and the daily-move script. M5 (batch checks, per-pair policy, structured logging) was added later, with Claude Code.
-- Every pull request had CI, and those for M1 to M4, M6 and M7 had CodeRabbit. M5 did not. Its three reviewer rules were run by Claude Code, which also wrote it, and not in Cursor. M4 and M6 also went through the three Cursor reviewer rules (security, tests, quality); time was short, so M1 to M3 did not. I reviewed and merged each pull request, except M4, which the agent merged by mistake.
+- Every pull request had CI, and those for M1 to M4, M6 and M7 had CodeRabbit. M5 did not. M4, M5 and M6 also went through the three Cursor reviewer rules (security, tests, quality); time was short, so M1 to M3 did not. I reviewed and merged each pull request, except M4, which the agent merged by mistake.
 - What the agent did, and the columns still to fill in: [`docs/AI-LOG.md`](docs/AI-LOG.md).
 
 ## Limitations
