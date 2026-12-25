@@ -11,6 +11,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Currency;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -284,6 +285,38 @@ class QuoteCheckerTest {
     assertThat(checker().check(fresh, tenDaysOld).status()).isEqualTo(Status.WARN);
     assertThat(check(fresh, tenDaysOld, policy(20, 100, Duration.ofMinutes(5), 30)).status())
         .isEqualTo(Status.PASS);
+  }
+
+  @Test
+  void check_usesThePairPolicyOnlyForThatPair() {
+    QuoteChecker checker =
+        new QuoteChecker(
+            CLOCK,
+            QuoteCheckPolicy.defaults(),
+            Map.of(EURUSD, policy(2_000, 100, Duration.ofMinutes(5), 4)));
+    Quote eurUsd = quote("0.90", "1.10", NOW);
+    Quote usdEur =
+        new Quote(
+            CurrencyPair.parse("USDEUR"), new BigDecimal("0.90"), new BigDecimal("1.10"), NOW);
+
+    assertThat(checker.check(eurUsd, reference("1", TODAY)).status()).isEqualTo(Status.PASS);
+    assertThat(checker.check(usdEur, reference("1", TODAY)).findings())
+        .extracting(Finding::code)
+        .containsExactly(Finding.Code.SPREAD_TOO_WIDE);
+  }
+
+  @Test
+  void constructor_copiesThePairPolicies() {
+    Map<CurrencyPair, QuoteCheckPolicy> pairs = new HashMap<>();
+    QuoteChecker checker = new QuoteChecker(CLOCK, QuoteCheckPolicy.defaults(), pairs);
+
+    pairs.put(EURUSD, policy(5_000, 100, Duration.ofMinutes(5), 4));
+
+    assertThat(checker.check(quote("0.90", "1.10", NOW), reference("1", TODAY)).status())
+        .isEqualTo(Status.WARN);
+    assertThatThrownBy(() -> new QuoteChecker(CLOCK, QuoteCheckPolicy.defaults(), null))
+        .isInstanceOf(NullPointerException.class)
+        .hasMessage("pairPolicies");
   }
 
   @Test

@@ -1,13 +1,17 @@
 package io.github.guyk.fxcheck.api;
 
 import io.github.guyk.fxcheck.domain.CurrencyPair;
+import io.github.guyk.fxcheck.domain.Finding;
 import io.github.guyk.fxcheck.domain.Quote;
 import io.github.guyk.fxcheck.domain.QuoteCheckResult;
 import io.github.guyk.fxcheck.domain.QuoteChecker;
 import io.github.guyk.fxcheck.domain.ReferenceRateProvider;
 import io.github.guyk.fxcheck.domain.ReferenceRates;
 import jakarta.validation.Valid;
+import java.util.List;
 import java.util.Objects;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -15,12 +19,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Checks one quote against the EUR reference book. The pair's base is not used as the Frankfurter
+ * Checks quotes against the EUR reference book. The pair's base is not used as the Frankfurter
  * base, so a cross pair and {@code GET /rates/cross} share one rate book.
  */
 @RestController
 @RequestMapping("/api/v1/quotes")
 public final class QuotesController {
+
+  private static final Logger LOG = LoggerFactory.getLogger(QuotesController.class);
 
   private final ReferenceRateProvider rates;
   private final QuoteChecker checker;
@@ -32,9 +38,39 @@ public final class QuotesController {
 
   @PostMapping(path = "/check", consumes = MediaType.APPLICATION_JSON_VALUE)
   public QuoteCheckResult check(@Valid @RequestBody CheckQuoteRequest request) {
-    CurrencyPair pair = CurrencyPair.parse(request.pair());
+    return checkAll(List.of(request)).getFirst();
+  }
+
+  @PostMapping(path = "/check-batch", consumes = MediaType.APPLICATION_JSON_VALUE)
+  public CheckQuotesResponse checkBatch(@Valid @RequestBody CheckQuotesRequest request) {
+    return new CheckQuotesResponse(checkAll(request.quotes()));
+  }
+
+  /** Every quote uses the same book. Nothing is logged unless all of them could be checked. */
+  private List<QuoteCheckResult> checkAll(List<CheckQuoteRequest> requests) {
+    List<Quote> quotes = requests.stream().map(QuotesController::quote).toList();
     ReferenceRates reference = rates.latest(RatesController.EUR);
-    Quote quote = new Quote(pair, request.bid(), request.ask(), request.timestamp());
-    return checker.check(quote, reference);
+    List<QuoteCheckResult> results =
+        quotes.stream().map(quote -> checker.check(quote, reference)).toList();
+    for (int i = 0; i < results.size(); i++) {
+      log(quotes.get(i).pair(), results.get(i));
+    }
+    return results;
+  }
+
+  private static Quote quote(CheckQuoteRequest request) {
+    return new Quote(
+        CurrencyPair.parse(request.pair()), request.bid(), request.ask(), request.timestamp());
+  }
+
+  /** The pair is the parsed one and the prices are left out, so no request text is logged. */
+  private static void log(CurrencyPair pair, QuoteCheckResult result) {
+    LOG.atInfo()
+        .addKeyValue("pair", pair.base().getCurrencyCode() + pair.quote().getCurrencyCode())
+        .addKeyValue("status", result.status())
+        .addKeyValue("findings", result.findings().stream().map(Finding::code).toList())
+        .addKeyValue("spreadBps", result.spreadBps())
+        .addKeyValue("deviationBps", result.deviationBps())
+        .log("Quote checked");
   }
 }

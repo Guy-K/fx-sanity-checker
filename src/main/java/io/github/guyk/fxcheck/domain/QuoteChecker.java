@@ -9,6 +9,7 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /** Applies the quote rules to one quote and one reference snapshot. */
@@ -19,11 +20,24 @@ public final class QuoteChecker {
   private static final BigDecimal TEN_THOUSAND = new BigDecimal("10000");
 
   private final Clock clock;
-  private final QuoteCheckPolicy policy;
+  private final QuoteCheckPolicy defaultPolicy;
+  private final Map<CurrencyPair, QuoteCheckPolicy> pairPolicies;
 
   public QuoteChecker(Clock clock, QuoteCheckPolicy policy) {
+    this(clock, policy, Map.of());
+  }
+
+  /**
+   * A pair in {@code pairPolicies} uses that policy instead of the default. EURUSD and USDEUR are
+   * separate entries.
+   */
+  public QuoteChecker(
+      Clock clock,
+      QuoteCheckPolicy defaultPolicy,
+      Map<CurrencyPair, QuoteCheckPolicy> pairPolicies) {
     this.clock = Objects.requireNonNull(clock, "clock");
-    this.policy = Objects.requireNonNull(policy, "policy");
+    this.defaultPolicy = Objects.requireNonNull(defaultPolicy, "defaultPolicy");
+    this.pairPolicies = Map.copyOf(Objects.requireNonNull(pairPolicies, "pairPolicies"));
   }
 
   /**
@@ -35,6 +49,7 @@ public final class QuoteChecker {
     Objects.requireNonNull(quote, "quote");
     Objects.requireNonNull(reference, "reference");
 
+    QuoteCheckPolicy policy = pairPolicies.getOrDefault(quote.pair(), defaultPolicy);
     List<Finding> findings = new ArrayList<>();
     boolean positivePrices = quote.bid().signum() > 0 && quote.ask().signum() > 0;
     BigDecimal mid = null;
