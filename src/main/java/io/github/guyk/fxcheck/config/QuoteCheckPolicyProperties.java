@@ -44,7 +44,7 @@ public record QuoteCheckPolicyProperties(
     Map<CurrencyPair, QuoteCheckPolicy> policies = new HashMap<>();
     pairs.forEach((text, limits) -> {
       CurrencyPair pair = CurrencyPair.parse(text);
-      if (policies.put(pair, limits.toPolicy(this)) != null) {
+      if (policies.put(pair, pairPolicy(text, limits)) != null) {
         throw new IllegalArgumentException(
             "fxcheck.policy.pairs has more than one entry for "
                 + pair.base().getCurrencyCode()
@@ -52,5 +52,14 @@ public record QuoteCheckPolicyProperties(
       }
     });
     return Map.copyOf(policies);
+  }
+
+  private QuoteCheckPolicy pairPolicy(String text, PairPolicyProperties limits) {
+    try {
+      return limits.toPolicy(this);
+    } catch (IllegalArgumentException ex) {
+      throw new IllegalArgumentException(
+          "fxcheck.policy.pairs." + text + ": " + ex.getMessage(), ex);
+    }
   }
 }

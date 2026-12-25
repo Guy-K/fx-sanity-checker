@@ -110,7 +110,7 @@ curl -s -X POST http://localhost:8080/api/v1/quotes/check-batch \
   -d "{\"quotes\":[{\"pair\":\"EURUSD\",\"bid\":1.0841,\"ask\":1.0843,\"timestamp\":\"$NOW\"},{\"pair\":\"GBPUSD\",\"bid\":1.3001,\"ask\":1.3003,\"timestamp\":\"$NOW\"}]}"
 ```
 
-An empty list or more than 100 quotes is a 400. So is a batch with one invalid quote, or one currency missing from the euro book: the whole batch is rejected, and nothing in it is logged.
+An empty list or more than 100 quotes is a 400. So is a batch with one invalid quote, or one currency missing from the euro book: the whole batch is rejected, and nothing in it is logged. The limit counts quotes after the body has been read; the service does not cap the size of a request body.
 
 The check loads the euro book before it applies the rules, so this call also needs Frankfurter. A zero bid is then HTTP 200 with a `FAIL`, and the ratios are null:
 

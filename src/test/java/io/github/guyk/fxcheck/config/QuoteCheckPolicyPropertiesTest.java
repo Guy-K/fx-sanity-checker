@@ -75,7 +75,7 @@ class QuoteCheckPolicyPropertiesTest {
             withPairs(Map.of("USDTRY", new PairPolicyProperties(-1, null, null, null)))
                 .toPairPolicies())
         .isInstanceOf(IllegalArgumentException.class)
-        .hasMessage("maxSpreadBps must be zero or positive");
+        .hasMessage("fxcheck.policy.pairs.USDTRY: maxSpreadBps must be zero or positive");
     assertThatThrownBy(() -> withPairs(Map.of("USDQQQ", fifty)).toPairPolicies())
         .isInstanceOf(InvalidCurrencyPairException.class)
         .hasMessage("Unknown currency: QQQ");

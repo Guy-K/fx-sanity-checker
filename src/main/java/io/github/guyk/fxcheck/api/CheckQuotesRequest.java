@@ -16,8 +16,8 @@ public record CheckQuotesRequest(
 
   /**
    * A missing list is read as an empty one. Keeps one quote past the limit, which is enough for
-   * {@code @Size} to reject the list. The rest are dropped, so an oversized list cannot make
-   * validation or the error body grow with it.
+   * {@code @Size} to reject the list. That bounds validation and the error body only: the JSON has
+   * already been read into memory, so it does not cap the size of a request.
    */
   public CheckQuotesRequest {
     quotes = Collections.unmodifiableList(upToOnePastTheLimit(quotes));
