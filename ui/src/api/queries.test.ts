@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { respondWith, saved } from "../../test/respond";
 import { ApiError } from "./client";
 import {
+  createQueryClient,
   crossRateQuery,
   dailyRatesQuery,
   latestRatesQuery,
@@ -90,6 +91,25 @@ describe("quoteLimitsQuery", () => {
       "/api/v1/quotes/limits?pair=EURUSD",
       "/api/v1/quotes/limits?pair=USDEUR",
     ]);
+  });
+});
+
+it("the latest rates and a cross rate do not share a cache entry", () => {
+  expect(latestRatesQuery("EUR").queryKey).toEqual(["rates", "latest", "EUR"]);
+  expect(crossRateQuery("EUR", "USD").queryKey).toEqual(["rates", "cross", "EUR", "USD"]);
+});
+
+describe("createQueryClient", () => {
+  it("retries with the default delay", () => {
+    const { queries } = createQueryClient().getDefaultOptions();
+
+    expect(queries).toEqual({ retry: shouldRetry });
+  });
+
+  it("can retry at once", () => {
+    const { queries } = createQueryClient({ retryDelay: 0 }).getDefaultOptions();
+
+    expect(queries).toEqual({ retry: shouldRetry, retryDelay: 0 });
   });
 });
 

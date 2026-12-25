@@ -145,6 +145,10 @@ it.each([-1, 0.5])("getQuoteLimits does not accept a limit of %d", async (maxSpr
   expect((await failure(getQuoteLimits("EURUSD"))).kind).toBe("unexpected");
 });
 
+it("names its errors, so that they can be told apart in a log", () => {
+  expect(new ApiError("rejected", "Why").name).toBe("ApiError");
+});
+
 describe("getCrossRate", () => {
   it("returns the rate and its date", async () => {
     const fetch = respondWith(200, saved("cross-gbp-jpy"));
@@ -216,7 +220,7 @@ describe("checkQuote", () => {
     expect(result.findings).toEqual([]);
     expect(result.mid).toBe(1.0695);
     expect(result.referenceRate).toBe(1.0695);
-    expect(result.spreadBps).toBeCloseTo(1.87, 2);
+    expect(result.spreadBps).toBe(1.870032725572698);
     expect(result.deviationBps).toBe(0);
   });
 
@@ -260,7 +264,7 @@ describe("checkQuote", () => {
     const result = await checkQuote({ ...QUOTE, bid: 1.0696, ask: 1.0694 });
 
     expect(result.findings.map((finding) => finding.code)).toEqual(["CROSSED_OR_LOCKED"]);
-    expect(result.spreadBps).toBeCloseTo(-1.87, 2);
+    expect(result.spreadBps).toBe(-1.870032725572698);
   });
 
   it("returns the finding for an old reference rate", async () => {
@@ -385,6 +389,10 @@ describe("a call that gets no response", () => {
 
     await expect(getLatestRates("EUR", AbortSignal.abort(reason))).rejects.toBe(reason);
     await expect(getCrossRate("GBP", "JPY", AbortSignal.abort(reason))).rejects.toBe(reason);
+    await expect(getQuoteLimits("EURUSD", AbortSignal.abort(reason))).rejects.toBe(reason);
+    await expect(getDailyRates("2026-12-18", "EUR", AbortSignal.abort(reason))).rejects.toBe(
+      reason,
+    );
   });
 
   it("stops a call that is already under way when the caller cancels", async () => {
