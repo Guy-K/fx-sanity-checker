@@ -8,7 +8,7 @@ Java 25, Spring Boot 4.x, Maven wrapper. Package root `io.github.guyk.fxcheck`. 
 - Work on a branch named `m<N>-<slug>`, never on `main`.
 - **Tests first.** For domain code, write the tests, show me the list, then implement.
 - After every change: `./mvnw spotless:apply`, then `./mvnw -B verify`. Fix failures until it's green before you say a milestone is done. For domain changes, also run `./mvnw -B org.pitest:pitest-maven:mutationCoverage`.
-- For UI changes, in `ui/`: `npm run format`, then `npm run verify`, until it's green. For changes in `ui/src/api`, also run `npm run mutation`. Work on the U-steps in `docs/PLAN.md` section 9 the same way as milestones, tests first.
+- For UI changes, in `ui/`: `npm run format`, then `npm run verify`, until it's green. Also run `npm run mutation` when a `.ts` file in `ui/src` changed, and `npm run e2e` when a page changed. Every page must work on a phone. Work on the U-steps in `docs/PLAN.md` section 9 the same way as milestones, tests first.
 - Small commits with Conventional Commit messages (`feat:`, `test:`, `fix:`, `chore:`, `docs:`).
 - At the end of a milestone, append a **draft** entry to `docs/AI-LOG.md`: what you did, decisions you made, anything you were unsure about. Never fill in my columns.
 

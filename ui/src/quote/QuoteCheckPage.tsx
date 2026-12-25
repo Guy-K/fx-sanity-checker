@@ -1,0 +1,66 @@
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { ApiError, checkQuote } from "../api/client";
+import { latestRatesQuery } from "../api/queries";
+import { ErrorNotice } from "../shared/ErrorNotice";
+import { CheckResult } from "./CheckResult";
+import type { Pair } from "./pair";
+import { QuoteForm } from "./QuoteForm";
+import { ReferenceRate } from "./ReferenceRate";
+
+/** The service checks every pair against the euro rates, so these are the currencies it knows. */
+const CHECK_BASE = "EUR";
+
+const FORM_ID = "quote-form";
+
+export function QuoteCheckPage() {
+  const { data, error, refetch } = useQuery(latestRatesQuery(CHECK_BASE));
+  if (data) {
+    return <QuoteCheck currencies={[CHECK_BASE, ...Object.keys(data.rates)].sort()} />;
+  }
+  if (error) {
+    return <ErrorNotice error={error} onRetry={() => void refetch()} />;
+  }
+  return <p>Loading currencies…</p>;
+}
+
+function QuoteCheck({ currencies }: { currencies: readonly string[] }) {
+  const [pair, setPair] = useState<Pair>({ base: "EUR", quote: "USD" });
+  const check = useMutation({ mutationFn: checkQuote });
+
+  return (
+    <div className="quote-check">
+      <QuoteForm
+        id={FORM_ID}
+        currencies={currencies}
+        pair={pair}
+        onPairChange={setPair}
+        checking={check.isPending}
+        onCheck={(quote, onRefused) =>
+          check.mutate(quote, {
+            onError: (error) => {
+              if (error instanceof ApiError) {
+                onRefused(error.fieldErrors);
+              }
+            },
+          })
+        }
+      />
+      <div className="answers">
+        {check.isError && <ErrorNotice error={check.error} onRetry={resubmit} />}
+        {check.isSuccess && (
+          <CheckResult key={check.submittedAt} quote={check.variables} result={check.data} />
+        )}
+        <ReferenceRate pair={pair} />
+      </div>
+    </div>
+  );
+}
+
+/** Sends the form as it is now, so the retry gets a new current time. */
+function resubmit() {
+  const form = document.getElementById(FORM_ID);
+  if (form instanceof HTMLFormElement) {
+    form.requestSubmit();
+  }
+}

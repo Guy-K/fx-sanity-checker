@@ -72,6 +72,10 @@ describe("getLatestRates", () => {
   });
 });
 
+it("names its errors, so that they can be told apart in a log", () => {
+  expect(new ApiError("rejected", "Why").name).toBe("ApiError");
+});
+
 describe("getCrossRate", () => {
   it("returns the rate and its date", async () => {
     const fetch = respondWith(200, saved("cross-gbp-jpy"));
@@ -143,7 +147,7 @@ describe("checkQuote", () => {
     expect(result.findings).toEqual([]);
     expect(result.mid).toBe(1.0695);
     expect(result.referenceRate).toBe(1.0695);
-    expect(result.spreadBps).toBeCloseTo(1.87, 2);
+    expect(result.spreadBps).toBe(1.870032725572698);
     expect(result.deviationBps).toBe(0);
   });
 
@@ -187,7 +191,16 @@ describe("checkQuote", () => {
     const result = await checkQuote({ ...QUOTE, bid: 1.0696, ask: 1.0694 });
 
     expect(result.findings.map((finding) => finding.code)).toEqual(["CROSSED_OR_LOCKED"]);
-    expect(result.spreadBps).toBeCloseTo(-1.87, 2);
+    expect(result.spreadBps).toBe(-1.870032725572698);
+  });
+
+  it("returns the finding for an old reference rate", async () => {
+    respondWith(200, saved("check-stale-reference"));
+
+    const result = await checkQuote(QUOTE);
+
+    expect(result.status).toBe("WARN");
+    expect(result.findings.map((finding) => finding.code)).toEqual(["STALE_REFERENCE"]);
   });
 
   it.each([

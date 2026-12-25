@@ -1,0 +1,88 @@
+import { expect, type Page, test } from "@playwright/test";
+import { expectUsablePage } from "./layout";
+
+async function checkPrices(page: Page, bid: string, ask: string) {
+  await page.getByLabel("Bid").fill(bid);
+  await page.getByLabel("Ask").fill(ask);
+  await page.getByRole("button", { name: "Check quote" }).click();
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("1 EUR = 1.0695 USD")).toBeVisible();
+});
+
+test("the empty form is usable", async ({ page }) => {
+  await expectUsablePage(page);
+});
+
+test("a good quote passes, and the result is brought into view", async ({ page }) => {
+  await checkPrices(page, "1.0694", "1.0696");
+
+  await expect(page.getByRole("heading", { name: "PASS" })).toBeInViewport();
+  await expect(page.getByText("1.87 basis points")).toBeVisible();
+  await expectUsablePage(page);
+});
+
+test("a wide quote far from the reference fails with both reasons", async ({ page }) => {
+  await checkPrices(page, "1.2", "1.21");
+
+  await expect(page.getByRole("heading", { name: "FAIL" })).toBeInViewport();
+  await expect(page.getByRole("list", { name: "Findings" }).getByRole("listitem")).toHaveText([
+    /WARN.*Spread is wider/,
+    /FAIL.*Mid deviates/,
+  ]);
+  await expectUsablePage(page);
+});
+
+test("an old quote is a warning", async ({ page }) => {
+  await page.getByLabel("Set the time myself").check();
+  await page.getByLabel(/^Date and time/).fill("2026-01-05T09:30:00");
+  await expectUsablePage(page);
+  await checkPrices(page, "1.0694", "1.0696");
+
+  await expect(page.getByRole("heading", { name: "WARN" })).toBeInViewport();
+  await expect(page.getByText("Quote is older than the configured maximum age")).toBeVisible();
+});
+
+test("a low-value pair can be swapped and checked", async ({ page }) => {
+  await page.getByLabel("Quote currency").selectOption("IDR");
+  await expect(page.getByText("1 EUR = 19,709.66 IDR")).toBeVisible();
+  await page.getByRole("button", { name: "Swap currencies" }).click();
+  await expect(page.getByText("1 IDR = 0.000051 EUR")).toBeVisible();
+
+  await checkPrices(page, "0.00005073", "0.00005075");
+
+  await expect(page.getByRole("heading", { name: "PASS" })).toBeInViewport();
+  await expect(page.getByText("0.000050736542")).toBeVisible();
+  await expectUsablePage(page);
+});
+
+test("missing prices are marked, and the first takes the focus", async ({ page }) => {
+  await page.getByRole("button", { name: "Check quote" }).click();
+
+  await expect(page.getByLabel("Bid")).toBeFocused();
+  await expect(page.getByText("Enter a price")).toHaveCount(2);
+  await expectUsablePage(page);
+});
+
+test("a service that is down keeps the form, and a retry works", async ({ page }) => {
+  await page.route("**/quotes/check", (route) => route.abort(), { times: 1 });
+  await checkPrices(page, "1.0694", "1.0696");
+
+  await expect(page.getByRole("alert")).toContainText("The service could not be reached");
+  await expectUsablePage(page);
+  await page.getByRole("button", { name: "Try again" }).click();
+
+  await expect(page.getByRole("heading", { name: "PASS" })).toBeInViewport();
+});
+
+test("a check can be made with the keyboard alone", async ({ page }) => {
+  await page.getByLabel("Bid").focus();
+  await page.keyboard.type("1.0694");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("1.0696");
+  await page.keyboard.press("Enter");
+
+  await expect(page.getByRole("heading", { name: "PASS" })).toBeFocused();
+});
