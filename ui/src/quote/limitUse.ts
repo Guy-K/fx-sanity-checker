@@ -2,7 +2,7 @@ import type { QuoteLimits } from "../api/schemas";
 import { formatBps } from "../shared/format";
 
 /**
- * How much of its limit a figure uses. The service decides whether it is `over`, so that this never
+ * How much of its limit a figure uses. The spread of a crossed quote is negative and uses none. The service decides whether it is `over`, so that this never
  * disagrees with the findings.
  */
 export function limitUse(
@@ -13,7 +13,7 @@ export function limitUse(
   if (over) {
     return { percent: 100, text: `Over the limit of ${formatBps(limit)}` };
   }
-  const percent = limit === 0 ? 100 : Math.floor((value / limit) * 100);
+  const percent = limit === 0 ? 100 : Math.max(0, Math.floor((value / limit) * 100));
   return { percent, text: `${percent}% of the limit of ${formatBps(limit)}` };
 }
 

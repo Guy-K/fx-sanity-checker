@@ -288,6 +288,17 @@ describe("a check", () => {
     expect(figure("Deviation")).toHaveTextContent("Over the limit of 100");
   });
 
+  it("shows a crossed quote as using none of its spread limit", async () => {
+    fakeApi({ ...RATES, "POST /quotes/check": [200, saved("check-crossed")] });
+    const user = renderApp();
+    await fillPrices(user);
+
+    await check(user);
+
+    await screen.findByText(/^Limits on age/);
+    expect(figure("Spread")).toHaveTextContent("-1.87 basis points0% of the limit of 20");
+  });
+
   it("still shows the result when the limits cannot be loaded", async () => {
     fakeApi({
       ...RATES,

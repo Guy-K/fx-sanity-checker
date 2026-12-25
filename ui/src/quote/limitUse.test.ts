@@ -12,6 +12,8 @@ describe("limitUse", () => {
     [20.001, 20, true, 100, "Over the limit of 20"],
     [900, 1000, false, 90, "90% of the limit of 1,000"],
     [0, 0, false, 100, "100% of the limit of 0"],
+    // A crossed quote has a negative spread, which uses none of its limit.
+    [-1.87, 20, false, 0, "0% of the limit of 20"],
     [0.1, 0, true, 100, "Over the limit of 0"],
   ])("%d of %d, over the limit %s", (value, limit, over, percent, text) => {
     expect(limitUse(value, limit, over)).toEqual({ percent, text });
