@@ -6,10 +6,12 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import io.github.guyk.fxcheck.domain.ReferenceRates;
 import io.github.guyk.fxcheck.domain.ReferenceRatesUnavailableException;
+import io.github.guyk.fxcheck.domain.UnknownCurrencyException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
@@ -26,6 +28,7 @@ import java.util.Currency;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
@@ -44,6 +47,9 @@ class FrankfurterRateProviderTest {
   private static final Currency GBP = Currency.getInstance("GBP");
   private static final Currency IDR = Currency.getInstance("IDR");
   private static final Currency CAD = Currency.getInstance("CAD");
+
+  private static final LocalDate FRIDAY = LocalDate.of(2026, 12, 18);
+  private static final LocalDate SUNDAY = LocalDate.of(2026, 12, 20);
 
   private AdjustableClock clock;
   private MockRestServiceServer server;
@@ -276,6 +282,140 @@ class FrankfurterRateProviderTest {
   @Test
   void latest_rejectsANullCurrency() {
     assertThatThrownBy(() -> provider.latest(null)).isInstanceOf(NullPointerException.class);
+  }
+
+  @Test
+  void on_aSunday_returnsTheBookOfTheFridayBefore() {
+    expect(SUNDAY, EUR, fixture("2026-12-20-eur.json"));
+
+    ReferenceRates rates = provider.on(SUNDAY, EUR);
+
+    assertThat(rates.base()).isEqualTo(EUR);
+    assertThat(rates.date()).isEqualTo(FRIDAY);
+    assertThat(rates.rates()).hasSize(29).doesNotContainKey(EUR);
+    server.verify();
+  }
+
+  @Test
+  void on_includesCurrenciesThatNoLongerExist() {
+    LocalDate firstDay = LocalDate.of(1999, 1, 4);
+    expect(
+        firstDay,
+        EUR,
+        "{\"base\":\"EUR\",\"date\":\"1999-01-04\",\"rates\":{\"CYP\":0.58231,\"USD\":1.1789}}");
+
+    assertThat(provider.on(firstDay, EUR).rates())
+        .containsOnlyKeys(Currency.getInstance("CYP"), USD);
+    server.verify();
+  }
+
+  @Test
+  void on_cachesEachDayAndBaseForFifteenMinutes() {
+    expect(SUNDAY, EUR, book("EUR"));
+    expect(FRIDAY, EUR, book("EUR"));
+    expect(SUNDAY, USD, book("USD"));
+    expect(EUR, FIXTURE);
+    expect(SUNDAY, EUR, book("EUR"));
+
+    ReferenceRates first = provider.on(SUNDAY, EUR);
+    provider.on(FRIDAY, EUR);
+    provider.on(SUNDAY, USD);
+    provider.latest(EUR);
+    clock.advance(Duration.ofMinutes(15).minusNanos(1));
+    assertThat(provider.on(SUNDAY, EUR)).isSameAs(first);
+    clock.advance(Duration.ofNanos(1));
+    assertThat(provider.on(SUNDAY, EUR)).isNotSameAs(first);
+    server.verify();
+  }
+
+  @Test
+  void on_keepsTheHundredDaysUsedLast() {
+    LocalDate start = LocalDate.of(2020, 1, 1);
+    for (int day = 0; day < 101; day++) {
+      expect(start.plusDays(day), EUR, bookOn(start.plusDays(day)));
+    }
+    expect(start.plusDays(1), EUR, bookOn(start.plusDays(1)));
+
+    for (int day = 0; day < 100; day++) {
+      provider.on(start.plusDays(day), EUR);
+    }
+    provider.on(start, EUR);
+    provider.on(start.plusDays(100), EUR);
+    provider.on(start, EUR);
+    provider.on(start.plusDays(1), EUR);
+
+    server.verify();
+  }
+
+  @Test
+  void on_whenFrankfurterHasNoRatesForTheBase_throwsUnknownCurrency() {
+    notFound(FRIDAY, GBP);
+
+    assertThatThrownBy(() -> provider.on(FRIDAY, GBP))
+        .isInstanceOf(UnknownCurrencyException.class)
+        .hasMessage("No reference rate for GBP on 2026-12-18");
+    server.verify();
+  }
+
+  @Test
+  void on_whenFrankfurterHasNoRatesForTheEuro_throwsUnavailable() {
+    notFound(FRIDAY, EUR);
+
+    assertUnavailable(() -> provider.on(FRIDAY, EUR));
+    server.verify();
+  }
+
+  @Test
+  void on_whenFrankfurterReturns5xx_throwsUnavailableAndDoesNotCache() {
+    server.expect(requestTo(url(FRIDAY, EUR))).andRespond(withServerError().body(UPSTREAM_BODY));
+    expect(FRIDAY, EUR, book("EUR"));
+
+    assertUnavailable(() -> provider.on(FRIDAY, EUR));
+    assertThat(provider.on(FRIDAY, EUR).date()).isEqualTo(FRIDAY);
+    server.verify();
+  }
+
+  @Test
+  void on_whenTheBookIsFromALaterDay_throwsUnavailable() {
+    LocalDate thursday = FRIDAY.minusDays(1);
+    expect(thursday, EUR, book("EUR"));
+
+    assertUnavailable(() -> provider.on(thursday, EUR));
+    server.verify();
+  }
+
+  @Test
+  void on_rejectsNulls() {
+    assertThatThrownBy(() -> provider.on(null, EUR)).isInstanceOf(NullPointerException.class);
+    assertThatThrownBy(() -> provider.on(FRIDAY, null)).isInstanceOf(NullPointerException.class);
+  }
+
+  private void expect(LocalDate date, Currency base, String body) {
+    server
+        .expect(requestTo(url(date, base)))
+        .andExpect(method(HttpMethod.GET))
+        .andRespond(withSuccess(body, MediaType.APPLICATION_JSON));
+  }
+
+  private void notFound(LocalDate date, Currency base) {
+    server
+        .expect(requestTo(url(date, base)))
+        .andRespond(
+            withStatus(HttpStatus.NOT_FOUND)
+                .body("{\"message\":\"not found\"}")
+                .contentType(MediaType.APPLICATION_JSON));
+  }
+
+  private static String url(LocalDate date, Currency base) {
+    return BASE + "/" + date + "?from=" + base.getCurrencyCode();
+  }
+
+  private static String book(String base) {
+    return "{\"base\":\"" + base + "\",\"date\":\"2026-12-18\",\"rates\":{\"GBP\":0.8}}";
+  }
+
+  private static String bookOn(LocalDate date) {
+    return "{\"base\":\"EUR\",\"date\":\"" + date + "\",\"rates\":{\"GBP\":0.8}}";
   }
 
   private void expect(Currency base, String body) {

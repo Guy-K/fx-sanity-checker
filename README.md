@@ -9,6 +9,7 @@ A small Java 25 / Spring Boot service that checks an FX quote against European C
 The service loads the latest ECB reference rates from the [Frankfurter API](https://frankfurter.dev) and keeps them in memory for 15 minutes. Quote checks and cross rates both use the euro book, so a cross pair such as GBP/JPY is priced as `JPY per EUR / GBP per EUR`.
 
 - `GET /api/v1/rates/latest?base=EUR` returns the latest book for an ISO 4217 base. `base` is case-insensitive.
+- `GET /api/v1/rates/daily?date=2026-12-20&base=EUR` returns the book that applied on a day, from 4 January 1999 to today (UTC). On a weekend or holiday that is the last one before it: `requestedDate` is the day asked for and `date` is the day it was published. Currencies that have since been replaced are included. The 100 days used last are kept for 15 minutes.
 - `GET /api/v1/rates/cross?from=GBP&to=JPY` returns one cross rate through EUR, at scale 6, half-even. `from` and `to` must be different known currencies.
 - `POST /api/v1/quotes/check-batch` checks 1 to 100 quotes against one book and returns one result per quote, in order.
 - `POST /api/v1/quotes/check` checks one bid/ask quote and returns `PASS`, `WARN` or `FAIL`. The status is the worst finding. A quote exactly on a limit passes; a rule fires only when the figure is greater than the limit.

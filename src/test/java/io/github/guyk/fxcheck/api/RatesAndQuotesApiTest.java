@@ -18,6 +18,7 @@ import io.github.guyk.fxcheck.domain.QuoteChecker;
 import io.github.guyk.fxcheck.domain.ReferenceRateProvider;
 import io.github.guyk.fxcheck.domain.ReferenceRates;
 import io.github.guyk.fxcheck.domain.ReferenceRatesUnavailableException;
+import io.github.guyk.fxcheck.domain.UnknownCurrencyException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
@@ -69,6 +70,7 @@ class RatesAndQuotesApiTest {
   private static final Currency USD = Currency.getInstance("USD");
   private static final Currency GBP = Currency.getInstance("GBP");
   private static final Currency JPY = Currency.getInstance("JPY");
+  private static final String DAILY = "/api/v1/rates/daily";
   private static final String QUOTE =
       "{\"pair\":\"EURUSD\",\"bid\":1.0841,\"ask\":1.0843,\"timestamp\":\"2026-12-02T10:15:30Z\"}";
 
@@ -137,6 +139,90 @@ class RatesAndQuotesApiTest {
 
     verify(rates).latest(EUR);
     verifyNoMoreInteractions(rates);
+  }
+
+  @Test
+  void daily_whenTheDayHasNoBook_returnsTheLastOneWithBothDates() throws Exception {
+    LocalDate sunday = LocalDate.of(2026, 11, 29);
+    LocalDate friday = LocalDate.of(2026, 11, 27);
+    when(rates.on(sunday, USD))
+        .thenReturn(new ReferenceRates(USD, friday, Map.of(EUR, new BigDecimal("0.9178"))));
+
+    JsonNode body = ok(get(DAILY).param("date", "2026-11-29").param("base", "usd"));
+
+    assertThat(body.propertyNames())
+        .containsExactlyInAnyOrder("base", "requestedDate", "date", "rates");
+    assertThat(body.path("base").asString()).isEqualTo("USD");
+    assertThat(body.path("requestedDate").asString()).isEqualTo("2026-11-29");
+    assertThat(body.path("date").asString()).isEqualTo("2026-11-27");
+    assertThat(body.path("rates").size()).isEqualTo(1);
+    assertThat(body.path("rates").path("EUR").decimalValue()).isEqualByComparingTo("0.9178");
+    verify(rates).on(sunday, USD);
+    verifyNoMoreInteractions(rates);
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @ValueSource(strings = {"1999-01-04", "2026-12-02"})
+  void daily_acceptsTheFirstDayAndToday(String date) throws Exception {
+    when(rates.on(LocalDate.parse(date), EUR)).thenReturn(eurBook());
+
+    JsonNode body = ok(get(DAILY).param("date", date).param("base", "EUR"));
+
+    assertThat(body.path("requestedDate").asString()).isEqualTo(date);
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("invalidDailyQueries")
+  void daily_whenTheQueryIsInvalid_returnsAProblemDetail(
+      String name, LinkedMultiValueMap<String, String> params, List<String> expected)
+      throws Exception {
+    MvcResult result = mvc.perform(get(DAILY).params(params)).andReturn();
+
+    assertProblem(result, 400, "Bad Request", "The request is not valid", DAILY);
+    assertThat(errors(json(result))).containsExactlyInAnyOrderElementsOf(expected);
+    verifyNoInteractions(rates);
+  }
+
+  static Stream<Arguments> invalidDailyQueries() {
+    String notADate = "date=must be a date such as 2026-12-18";
+    return Stream.of(
+        Arguments.of(
+            "nothing", params(), List.of("date=must not be blank", "base=must not be blank")),
+        daily("blank date", " ", "EUR", "date=must not be blank"),
+        daily(
+            "the day before the first", "1999-01-03", "EUR", "date=must not be before 1999-01-04"),
+        daily("tomorrow", "2026-12-03", "EUR", "date=must not be in the future"),
+        daily("not a day", "2026-02-30", "EUR", notADate),
+        daily("another format", "18/12/2026", "EUR", notADate),
+        daily("a path", "../latest", "EUR", notADate),
+        daily("unknown base", "2026-12-01", "XYZ", "base=must be an ISO 4217 currency code"));
+  }
+
+  private static Arguments daily(String name, String date, String base, String error) {
+    return Arguments.of(name, params("date", date, "base", base), List.of(error));
+  }
+
+  @Test
+  void daily_whenTheBaseHasNoRates_returnsAProblemDetail() throws Exception {
+    when(rates.on(REFERENCE_DATE, JPY))
+        .thenThrow(new UnknownCurrencyException("No reference rate for JPY on 2026-12-01"));
+
+    MvcResult result =
+        mvc.perform(get(DAILY).param("date", "2026-12-01").param("base", "JPY")).andReturn();
+
+    assertProblem(result, 400, "Bad Request", "No reference rate for JPY on 2026-12-01", DAILY);
+  }
+
+  @Test
+  void daily_whenTheRatesAreUnavailable_returnsBadGateway() throws Exception {
+    when(rates.on(REFERENCE_DATE, EUR))
+        .thenThrow(new ReferenceRatesUnavailableException("upstream says no"));
+
+    MvcResult result =
+        mvc.perform(get(DAILY).param("date", "2026-12-01").param("base", "EUR")).andReturn();
+
+    assertProblem(result, 502, "Bad Gateway", "Reference rates are unavailable", DAILY);
+    assertThat(body(result)).doesNotContain("upstream");
   }
 
   @Test
