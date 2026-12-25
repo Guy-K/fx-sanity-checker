@@ -45,6 +45,14 @@ A packaged jar:
 java -jar target/fx-sanity-checker-0.0.1-SNAPSHOT.jar
 ```
 
+The UI needs Node 22.22.2 or later in the 22 line, 24.15 or later in the 24 line, or 26 and above. With the service running, start the dev server, which passes `/api` through to port 8080:
+
+```bash
+cd ui
+npm ci
+npm run dev
+```
+
 ## Daily moves
 
 Requires Python 3.12. From `analysis/`:
@@ -153,8 +161,9 @@ curl -s http://localhost:8080/actuator/health
 | Architecture | ArchUnit. The `domain` package must not depend on `org.springframework`. | The test runs inside `./mvnw -B test` and `./mvnw -B verify`. |
 | CI | GitHub Actions, `.github/workflows/ci.yml`. On a pull request, on a push to `main`, and when started by hand (`workflow_dispatch`): `./mvnw -B -ntp verify`, then the PIT command, because `domain/` exists. | Push the branch, open a pull request, or run the workflow by hand. |
 | Code scanning | GitHub CodeQL, default setup, as described in `docs/PLAN.md`. This repo has no CodeQL workflow file. | Repository code scanning, when that setting is enabled. There is no local command. |
-| Dependencies | Dependabot opens weekly updates for Maven, GitHub Actions, and pip under `/analysis`. Dependency review (`.github/workflows/dependency-review.yml`) fails a pull request on a high-severity alert. | Open a pull request. |
+| Dependencies | Dependabot opens weekly updates for Maven, GitHub Actions, npm under `/ui`, and pip under `/analysis`. Dependency review (`.github/workflows/dependency-review.yml`) fails a pull request on a high-severity alert. | Open a pull request. |
 | Python | ruff (E, F, I, UP, B) and pytest. The `python` CI job installs them when `analysis/` exists and runs the three commands. Tests read a saved fixture and do not call the network. | `ruff check analysis`, `ruff format --check analysis`, and `pytest analysis`. |
+| UI | Biome, `tsc`, Vitest with coverage at 80% of lines and 70% of branches, and the Vite build. The `ui` CI job runs them. Tests do not call the network. | In `ui/`: `npm ci`, then `npm run verify`. Fix formatting with `npm run format`. The pre-commit hook runs `npm run lint` when a commit touches `ui/`. |
 
 ## How it was built
 
@@ -166,7 +175,7 @@ curl -s http://localhost:8080/actuator/health
 ## Limitations
 
 - The reference is the ECB rate for one working day, fetched through Frankfurter and cached for 15 minutes. It is not a live market price, and the cache is local to the process.
-- There is no persistence, authentication, UI or deployment.
+- There is no persistence, authentication or deployment. The UI in `ui/` is an empty page so far; section 9 of `docs/PLAN.md` has the steps.
 - One quote per request, and one policy for every pair. Nothing is logged for each check. Those were M5.
 - The anomaly script scores one published observation per working day. The z-score includes that day, so a single shock is pulled toward the middle. The saved 90-day EURGBP window flags nothing at the default threshold of 3. A Monday return uses Friday's rate and is not divided by the number of calendar days.
 - The script accepts the 30 currencies Frankfurter v1 published on 2 Dec 2026. A code outside that list is rejected before the request. The service still accepts any ISO 4217 code.
