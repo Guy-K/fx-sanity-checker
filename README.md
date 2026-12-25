@@ -183,6 +183,50 @@ curl -s http://localhost:8080/actuator/health
 { "status": "UP" }
 ```
 
+## Libraries
+
+These are the libraries and build plugins the project declares itself, and the main ones that Spring Boot brings in. Versions are in [`pom.xml`](pom.xml) and [`ui/package.json`](ui/package.json).
+
+### Backend
+
+| Library | Used in | What it does here |
+|---|---|---|
+| Spring Boot Web MVC (`spring-boot-starter-webmvc`) | App | Runs the REST API and serves the UI, on embedded Tomcat. Its `RestClient` calls Frankfurter. |
+| Spring Boot Validation (`spring-boot-starter-validation`) | App | Checks requests and settings against Jakarta Validation annotations, through Hibernate Validator. |
+| Spring Boot Actuator (`spring-boot-starter-actuator`) | App | Provides the health endpoint. |
+| Jackson | App | Reads and writes JSON. Comes with Spring Boot. |
+| SLF4J and Logback | App | Write the log. Come with Spring Boot. |
+| Spring Boot test starters (`-webmvc-test`, `-validation-test`, `-actuator-test`) | Tests | Start all or part of the app in a test, call it with MockMvc and stand in for Frankfurter. |
+| JUnit | Tests | Runs the tests. Comes with the test starters. |
+| AssertJ | Tests | Readable assertions. Comes with the test starters. |
+| Mockito | Tests | Replaces a class with a stand-in. Comes with the test starters. |
+| ArchUnit (`archunit-junit5`) | Tests | Checks that the `domain` package does not depend on Spring. |
+| Spring Boot Maven plugin | Build | Packages the app as one runnable jar. |
+| Maven Resources plugin | Build | Copies the built UI into the jar. |
+| Spotless, with google-java-format | Build | Checks and fixes Java formatting. |
+| JaCoCo | Build | Measures test coverage and fails the build below the limits. |
+| SpotBugs, with FindSecBugs | Build | Looks for bugs and security problems in the compiled code. |
+| PIT, with its JUnit 5 plugin | Build | Changes the domain code in small ways to check that a test fails. |
+
+### Frontend
+
+| Library | Used in | What it does here |
+|---|---|---|
+| React (`react`, `react-dom`) | App | Builds the pages from components and draws them in the browser. |
+| React Router (`react-router`) | App | Switches between `/` and `/rates`, and keeps the day and base in the address. |
+| TanStack Query (`@tanstack/react-query`) | App | Calls the API and handles loading, errors and caching. |
+| Zod (`zod`) | App | Checks that each API response has the expected shape. |
+| Vitest (`vitest`, `@vitest/coverage-v8`) | Tests | Runs the unit and component tests and measures their coverage. |
+| Testing Library (`@testing-library/react`, `dom`, `user-event`, `jest-dom`) | Tests | Finds elements, types and clicks as a user would, and adds assertions about the page. |
+| jsdom (`jsdom`) | Tests | Stands in for a browser in the component tests. |
+| Playwright (`@playwright/test`) | Tests | Tests the packaged app in a real browser, at desktop and phone sizes. |
+| axe (`@axe-core/playwright`) | Tests | Checks each page for accessibility problems during the browser tests. |
+| Stryker (`@stryker-mutator/core`, `vitest-runner`) | Tests | Changes the `.ts` code in small ways to check that a test fails. |
+| TypeScript (`typescript`) | Build | Adds types to JavaScript and checks them. |
+| Vite (`vite`, `@vitejs/plugin-react`) | Build | Runs the development server and builds the files for the browser. |
+| Biome (`@biomejs/biome`) | Build | Checks and fixes formatting, and finds common mistakes. |
+| Type definitions (`@types/node`, `@types/react`, `@types/react-dom`) | Build | Give TypeScript the types for Node and React. |
+
 ## Quality gates
 
 `./mvnw -B verify` is the Java build. It runs the tests, then fails the build on bad formatting, on JaCoCo below the line, or on a SpotBugs finding. PIT is a separate command. Reports from CI are uploaded as the `quality-reports` artefact (`target/site/jacoco/`, `target/pit-reports/`, `target/spotbugsXml.xml`).
