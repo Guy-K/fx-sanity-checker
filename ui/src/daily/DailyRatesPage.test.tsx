@@ -246,7 +246,7 @@ describe("the rates by day page", () => {
 
     expect(downloadText).toHaveBeenCalledExactlyOnceWith(
       "fx-rates-EUR-2026-12-18.csv",
-      expect.stringMatching(/^\uFEFFdate,base,currency,name,rate\r\n(2026-12-18,EUR,.*\r\n){29}$/),
+      expect.stringMatching(/^date,base,currency,name,rate\r\n(2026-12-18,EUR,.*\r\n){29}$/),
     );
   });
 });
