@@ -29,15 +29,13 @@ public record ReferenceRates(Currency base, LocalDate date, Map<Currency, BigDec
   }
 
   /**
-   * Units of {@code to} per one unit of {@code from}. When {@code from} is the base this is the
-   * stored rate; when {@code to} is the base it is the reciprocal; otherwise it is {@code rates[to]
-   * / rates[from]}. Division uses {@link MathContext#DECIMAL64}. The result has scale 6, half-even.
-   * A result that rounds to zero is rejected, because it cannot be used as a divisor.
+   * {@link #unroundedCrossRate} at scale 6, half-even, for display. A result that rounds to zero is
+   * rejected. Compare quotes with the unrounded rate: scale 6 leaves IDR/USD two significant
+   * digits.
    */
   public BigDecimal crossRate(Currency from, Currency to) {
-    Objects.requireNonNull(from, "from");
-    Objects.requireNonNull(to, "to");
-    BigDecimal rate = rawCrossRate(from, to).setScale(CROSS_RATE_SCALE, RoundingMode.HALF_EVEN);
+    BigDecimal rate =
+        unroundedCrossRate(from, to).setScale(CROSS_RATE_SCALE, RoundingMode.HALF_EVEN);
     if (rate.signum() <= 0) {
       throw new InvalidReferenceRateException(
           "Reference rate for "
@@ -49,7 +47,14 @@ public record ReferenceRates(Currency base, LocalDate date, Map<Currency, BigDec
     return rate;
   }
 
-  private BigDecimal rawCrossRate(Currency from, Currency to) {
+  /**
+   * Units of {@code to} per one unit of {@code from}. When {@code from} is the base this is the
+   * stored rate; when {@code to} is the base it is the reciprocal; otherwise it is {@code rates[to]
+   * / rates[from]}. Division uses {@link MathContext#DECIMAL64}.
+   */
+  public BigDecimal unroundedCrossRate(Currency from, Currency to) {
+    Objects.requireNonNull(from, "from");
+    Objects.requireNonNull(to, "to");
     if (from.equals(base)) {
       return rate(to);
     }

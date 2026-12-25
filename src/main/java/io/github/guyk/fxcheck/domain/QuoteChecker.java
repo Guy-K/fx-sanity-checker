@@ -69,7 +69,7 @@ public final class QuoteChecker {
                 Finding.Severity.WARN,
                 "Spread is wider than the configured limit"));
       }
-      referenceRate = reference.crossRate(quote.pair().base(), quote.pair().quote());
+      referenceRate = reference.unroundedCrossRate(quote.pair().base(), quote.pair().quote());
       deviationBps =
           mid.subtract(referenceRate)
               .abs()

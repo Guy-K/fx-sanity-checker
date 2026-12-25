@@ -16,6 +16,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 class QuoteCheckerTest {
@@ -88,7 +89,7 @@ class QuoteCheckerTest {
     assertThat(result.status()).isEqualTo(Status.PASS);
     assertThat(result.findings()).isEmpty();
     assertThat(result.mid()).isEqualByComparingTo("1.0842");
-    assertThat(result.referenceRate()).isEqualTo(new BigDecimal("1.084200"));
+    assertThat(result.referenceRate()).isEqualTo(new BigDecimal("1.0842"));
     assertThat(result.spreadBps()).isEqualByComparingTo("1.844678103670909");
     assertThat(result.deviationBps()).isEqualByComparingTo("0");
     assertThatThrownBy(() -> result.findings().add(finding(Finding.Code.STALE_QUOTE)))
@@ -162,7 +163,7 @@ class QuoteCheckerTest {
     assertThat(result.spreadBps()).isEqualByComparingTo("2000");
     assertThat(result.deviationBps()).isEqualByComparingTo("1666.666666666667");
     assertThat(result.mid()).isEqualByComparingTo("1.00");
-    assertThat(result.referenceRate()).isEqualTo(new BigDecimal("1.200000"));
+    assertThat(result.referenceRate()).isEqualTo(new BigDecimal("1.20"));
   }
 
   @Test
@@ -194,17 +195,55 @@ class QuoteCheckerTest {
     QuoteCheckResult result = checker().check(quote, usdBase);
 
     assertThat(result.status()).isEqualTo(Status.PASS);
-    assertThat(result.referenceRate()).isEqualTo(new BigDecimal("1.086957"));
-    assertThat(result.deviationBps()).isEqualByComparingTo("0");
+    assertThat(result.referenceRate()).isEqualTo(new BigDecimal("1.086956521739130"));
+    assertThat(result.deviationBps()).isBetween(new BigDecimal("0.0043"), new BigDecimal("0.0045"));
   }
 
   @Test
-  void check_whenTheReferenceRoundsToZero_doesNotPassWithDeviationUnchecked() {
+  void check_whenTheReferenceWouldRoundToZero_stillChecksTheDeviation() {
     ReferenceRates tiny = new ReferenceRates(EUR, TODAY, Map.of(USD, new BigDecimal("0.0000004")));
 
-    assertThatThrownBy(() -> checker().check(quote("1.0999", "1.1001", NOW), tiny))
-        .isInstanceOf(InvalidReferenceRateException.class)
-        .hasMessage("Reference rate for EUR/USD rounds to zero");
+    QuoteCheckResult far = checker().check(quote("1.0999", "1.1001", NOW), tiny);
+    QuoteCheckResult agrees = checker().check(quote("0.0000003999", "0.0000004001", NOW), tiny);
+
+    assertThat(far.status()).isEqualTo(Status.FAIL);
+    assertThat(far.findings())
+        .extracting(Finding::code)
+        .containsExactly(Finding.Code.DEVIATION_TOO_LARGE);
+    assertThat(agrees.status()).isEqualTo(Status.PASS);
+    assertThat(agrees.deviationBps()).isEqualByComparingTo("0");
+  }
+
+  /**
+   * IDR/USD is 0.000054464 with these rates and 0.000054 at scale 6, 86 bps lower. Comparing with
+   * the rounded rate failed a quote 50 bps high and passed one 150 bps low.
+   */
+  @ParameterizedTest(name = "mid {0} bps from the reference: {3}")
+  @CsvSource({
+    "0, 0.00005446, 0.00005447, PASS",
+    "50, 0.00005473, 0.00005474, PASS",
+    "-150, 0.00005364, 0.00005365, FAIL"
+  })
+  void check_whenTheReferenceIsTiny_measuresDeviationFromTheUnroundedRate(
+      int bps, String bid, String ask, Status expected) {
+    ReferenceRates book =
+        new ReferenceRates(
+            EUR,
+            TODAY,
+            Map.of(
+                USD,
+                new BigDecimal("1.0907"),
+                Currency.getInstance("IDR"),
+                new BigDecimal("20026.07")));
+    Quote quote =
+        new Quote(CurrencyPair.parse("IDRUSD"), new BigDecimal(bid), new BigDecimal(ask), NOW);
+
+    QuoteCheckResult result = checker().check(quote, book);
+
+    assertThat(result.status()).isEqualTo(expected);
+    assertThat(result.referenceRate()).isEqualByComparingTo("0.00005446400616796006");
+    assertThat(result.deviationBps())
+        .isBetween(new BigDecimal(Math.abs(bps) - 2), new BigDecimal(Math.abs(bps) + 2));
   }
 
   @Test

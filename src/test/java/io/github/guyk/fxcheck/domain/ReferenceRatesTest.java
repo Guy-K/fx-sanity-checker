@@ -18,6 +18,7 @@ class ReferenceRatesTest {
   private static final Currency EUR = Currency.getInstance("EUR");
   private static final Currency USD = Currency.getInstance("USD");
   private static final Currency GBP = Currency.getInstance("GBP");
+  private static final Currency IDR = Currency.getInstance("IDR");
   private static final Currency JPY = Currency.getInstance("JPY");
 
   @Test
@@ -144,6 +145,32 @@ class ReferenceRatesTest {
     assertThatThrownBy(() -> huge.crossRate(USD, EUR))
         .isInstanceOf(InvalidReferenceRateException.class)
         .hasMessage("Reference rate for USD/EUR rounds to zero");
+  }
+
+  @Test
+  void unroundedCrossRate_keepsTheDigitsThatScaleSixDrops() {
+    ReferenceRates rates =
+        rates(Map.of(USD, new BigDecimal("1.0907"), IDR, new BigDecimal("20026.07")));
+
+    assertThat(rates.unroundedCrossRate(IDR, USD)).isEqualByComparingTo("0.00005446400616796006");
+    assertThat(rates.crossRate(IDR, USD)).isEqualTo(new BigDecimal("0.000054"));
+    assertThat(rates.unroundedCrossRate(IDR, EUR)).isEqualByComparingTo("0.00004993490984501702");
+    assertThat(rates.unroundedCrossRate(EUR, USD)).isEqualTo(new BigDecimal("1.0907"));
+  }
+
+  @Test
+  void unroundedCrossRate_rejectsAMissingCurrencyAndNulls() {
+    ReferenceRates rates = rates(Map.of(USD, BigDecimal.ONE));
+
+    assertThatThrownBy(() -> rates.unroundedCrossRate(EUR, GBP))
+        .isInstanceOf(UnknownCurrencyException.class)
+        .hasMessage("No reference rate for GBP");
+    assertThatThrownBy(() -> rates.unroundedCrossRate(null, USD))
+        .isInstanceOf(NullPointerException.class)
+        .hasMessage("from");
+    assertThatThrownBy(() -> rates.unroundedCrossRate(EUR, null))
+        .isInstanceOf(NullPointerException.class)
+        .hasMessage("to");
   }
 
   @Test
