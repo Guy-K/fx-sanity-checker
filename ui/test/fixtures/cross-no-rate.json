@@ -1,0 +1,7 @@
+{
+  "detail": "No reference rate for AED",
+  "instance": "/api/v1/rates/cross",
+  "status": 400,
+  "title": "Bad Request",
+  "type": "about:blank"
+}

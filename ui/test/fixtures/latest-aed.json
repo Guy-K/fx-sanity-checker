@@ -1,0 +1,7 @@
+{
+  "detail": "Reference rates are unavailable",
+  "instance": "/api/v1/rates/latest",
+  "status": 502,
+  "title": "Bad Gateway",
+  "type": "about:blank"
+}
