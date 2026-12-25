@@ -1,9 +1,21 @@
 #!/bin/sh
-# Fails the commit if Java formatting is off. Fix with: ./mvnw spotless:apply
+# Fails the commit if Java formatting is off, or if a commit that touches ui/ has lint or
+# formatting problems there. Fix with: ./mvnw spotless:apply, or npm run format in ui/.
 # Enable once per clone: git config core.hooksPath .githooks
 if [ -f ./mvnw ]; then
   ./mvnw -q spotless:check || {
     echo "Formatting check failed. Run ./mvnw spotless:apply and commit again."
+    exit 1
+  }
+fi
+
+if ! git diff --cached --quiet -- ui; then
+  if [ ! -d ui/node_modules ]; then
+    echo "The UI linter is not installed. Run npm ci in ui/ and commit again."
+    exit 1
+  fi
+  npm --prefix ui run --silent lint || {
+    echo "UI lint failed. Run npm run format in ui/, fix what is left, and commit again."
     exit 1
   }
 fi

@@ -198,7 +198,7 @@ Added on 25 Dec 2026, after the interview version. The loop in section 4 applies
 |---|---|---|
 | Stack | React 19, TypeScript 7, Vite 8, on Node 22.22.2+, 24.15+ or 26+ (CI runs 22.22.2 and 26) | Widely used, with strong testing tools |
 | Location | `ui/` in this repo, packaged into the Spring Boot jar from U4 | One thing to run, one origin, so no CORS |
-| Formatting and lint | Biome, with its accessibility, React and test rules; warnings fail the build | One tool. typescript-eslint 8.77 does not accept TypeScript 7 |
+| Formatting and lint | Biome, with its accessibility, React and test rules, plus its two unhandled-promise rules; warnings fail the build. Runs in CI and in the pre-commit hook | One tool. typescript-eslint 8.77 does not accept TypeScript 7 |
 | Types | `strict`, plus `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes` | Missing rates and null figures must be handled |
 | Tests | Vitest, Testing Library, jsdom; `fetch` throws unless a test stubs it | No network in tests |
 | Coverage gate | 80% lines, 70% branches, nothing excluded | The JaCoCo limits |

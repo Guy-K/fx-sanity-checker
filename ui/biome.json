@@ -12,6 +12,12 @@
     "domains": {
       "react": "recommended",
       "test": "recommended"
+    },
+    "rules": {
+      "nursery": {
+        "noFloatingPromises": "error",
+        "noMisusedPromises": "error"
+      }
     }
   }
 }
