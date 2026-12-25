@@ -4,6 +4,7 @@ import { ApiError, checkQuote } from "../api/client";
 import { latestRatesQuery } from "../api/queries";
 import { ErrorNotice } from "../shared/ErrorNotice";
 import { CheckResult } from "./CheckResult";
+import { LatestRates } from "./LatestRates";
 import type { Pair } from "./pair";
 import { QuoteForm } from "./QuoteForm";
 import { ReferenceRate } from "./ReferenceRate";
@@ -53,14 +54,22 @@ function QuoteCheck({ currencies }: { currencies: readonly string[] }) {
         )}
         <ReferenceRate pair={pair} />
       </div>
+      <LatestRates
+        currencies={currencies}
+        onUse={(used) => {
+          setPair(used);
+          form()?.querySelector("input")?.focus();
+        }}
+      />
     </div>
   );
 }
 
 /** Sends the form as it is now, so the retry gets a new current time. */
 function resubmit() {
-  const form = document.getElementById(FORM_ID);
-  if (form instanceof HTMLFormElement) {
-    form.requestSubmit();
-  }
+  form()?.requestSubmit();
+}
+
+function form(): HTMLFormElement | null {
+  return document.querySelector<HTMLFormElement>(`form#${FORM_ID}`);
 }

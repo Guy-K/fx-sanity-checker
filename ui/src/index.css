@@ -261,6 +261,56 @@ fieldset {
   overflow-wrap: anywhere;
 }
 
+.quote-check > section {
+  grid-column: 1 / -1;
+}
+
+.rates {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.rates th,
+.rates td {
+  border-top: 1px solid var(--line);
+  padding: 0.375rem 0;
+  text-align: left;
+}
+
+.rates thead th {
+  border-top: 0;
+}
+
+.rates tbody th {
+  font-weight: 400;
+}
+
+.rates .code {
+  display: block;
+  font-weight: 600;
+}
+
+.rates .hint {
+  overflow-wrap: anywhere;
+}
+
+/* The rate, and the action after it. */
+.rates th + th,
+.rates td {
+  font-variant-numeric: tabular-nums;
+  padding-left: 0.75rem;
+  text-align: right;
+}
+
+.visually-hidden {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
 .notice {
   border: 1px solid currentColor;
   border-radius: 0.5rem;
@@ -286,6 +336,11 @@ fieldset {
 
   .quote-check > form {
     align-self: start;
+  }
+
+  .rates .code {
+    display: inline-block;
+    width: 3.5rem;
   }
 
   .pair {
