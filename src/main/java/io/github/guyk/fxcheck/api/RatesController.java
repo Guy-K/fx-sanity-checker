@@ -3,6 +3,7 @@ package io.github.guyk.fxcheck.api;
 import io.github.guyk.fxcheck.domain.ReferenceRateProvider;
 import io.github.guyk.fxcheck.domain.ReferenceRates;
 import jakarta.validation.Valid;
+import java.time.LocalDate;
 import java.util.Currency;
 import java.util.Locale;
 import java.util.Objects;
@@ -27,6 +28,13 @@ public final class RatesController {
   @GetMapping("/latest")
   public LatestRatesResponse latest(@Valid LatestRatesQuery query) {
     return LatestRatesResponse.from(rates.latest(currency(query.base())));
+  }
+
+  /** The rates that applied on a day, with the date they were published. */
+  @GetMapping("/daily")
+  public DailyRatesResponse daily(@Valid DailyRatesQuery query) {
+    LocalDate date = LocalDate.parse(query.date());
+    return DailyRatesResponse.from(date, rates.on(date, currency(query.base())));
   }
 
   @GetMapping("/cross")
