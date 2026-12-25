@@ -459,18 +459,16 @@ class RatesAndQuotesApiTest {
   }
 
   @Test
-  void whenTheReferenceRateRoundsToZero_returnsBadGatewayWithoutTheMaths() throws Exception {
+  void cross_whenTheReferenceRateRoundsToZero_returnsBadGatewayWithoutTheMaths() throws Exception {
     when(rates.latest(EUR))
         .thenReturn(
             new ReferenceRates(EUR, REFERENCE_DATE, Map.of(USD, new BigDecimal("0.0000004"))));
 
     MvcResult result =
-        mvc.perform(
-                post("/api/v1/quotes/check").contentType(MediaType.APPLICATION_JSON).content(QUOTE))
-            .andReturn();
+        mvc.perform(get("/api/v1/rates/cross").param("from", "EUR").param("to", "USD")).andReturn();
 
     assertProblem(
-        result, 502, "Bad Gateway", "Reference rates are unavailable", "/api/v1/quotes/check");
+        result, 502, "Bad Gateway", "Reference rates are unavailable", "/api/v1/rates/cross");
     assertThat(body(result)).doesNotContain("rounds to zero");
   }
 

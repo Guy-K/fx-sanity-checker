@@ -10,9 +10,10 @@ The service loads the latest ECB reference rates from the [Frankfurter API](http
 
 - `GET /api/v1/rates/latest?base=EUR` returns the latest book for an ISO 4217 base. `base` is case-insensitive.
 - `GET /api/v1/rates/cross?from=GBP&to=JPY` returns one cross rate through EUR, at scale 6, half-even. `from` and `to` must be different known currencies.
+- `POST /api/v1/quotes/check-batch` checks 1 to 100 quotes against one book and returns one result per quote, in order.
 - `POST /api/v1/quotes/check` checks one bid/ask quote and returns `PASS`, `WARN` or `FAIL`. The status is the worst finding. A quote exactly on a limit passes; a rule fires only when the figure is greater than the limit.
 
-Mid is `(bid + ask) / 2`. Spread and deviation are in basis points: `(ask - bid) / mid × 10,000` and `abs(mid - reference) / reference × 10,000`.
+Mid is `(bid + ask) / 2`. Spread and deviation are in basis points: `(ask - bid) / mid × 10,000` and `abs(mid - reference) / reference × 10,000`. The reference in a quote check is not rounded to scale 6, because that would leave a pair such as IDR/USD two significant digits.
 
 | Code | Condition | Severity |
 |---|---|---|
@@ -25,6 +26,25 @@ Mid is `(bid + ask) / 2`. Spread and deviation are in basis points: `(ask - bid)
 | `STALE_REFERENCE` | the reference date is more than `max-reference-age-days` old (default 4 calendar days) | WARN |
 
 A zero or negative price is still HTTP 200. Spread and deviation are left null in that case, because the ratios are not meaningful. The 5-second future allowance is fixed. The other four limits are `fxcheck.policy.*` in `src/main/resources/application.yaml`.
+
+One pair can have its own limits. A limit left out keeps the default:
+
+```yaml
+fxcheck:
+  policy:
+    pairs:
+      USDTRY:
+        max-spread-bps: 50
+        max-deviation-bps: 300
+```
+
+The entry covers USD/TRY only, not TRY/USD. An unknown currency, a negative limit, or the same pair twice stops the service at startup.
+
+Each result is logged at INFO as one line with `pair`, `status`, `findings`, `spreadBps` and `deviationBps`. The prices and the request body are not logged. The console log is plain text. To get JSON in ECS format, with those values as separate fields, set `logging.structured.format.console`:
+
+```bash
+LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs ./mvnw spring-boot:run
+```
 
 `analysis/fx_anomalies.py` reads one pair's Frankfurter history and prints the published days whose daily log return has an absolute sample z-score above a threshold. The default is 3. The return is the natural log of the rate divided by the previous published rate, so a Monday uses Friday and includes the weekend. The z-score uses the sample mean and sample standard deviation of those returns, and the day itself is inside that sample. A day is printed only when the absolute z-score is greater than the threshold.
 
@@ -92,6 +112,17 @@ curl -s -X POST http://localhost:8080/api/v1/quotes/check \
 ```
 
 The body has `status`, `findings`, `mid`, `referenceRate`, `spreadBps` and `deviationBps`. Each finding has `code`, `severity` and `message`. A mid more than 100 basis points from the current reference is `FAIL` with `DEVIATION_TOO_LARGE`. Several findings can be returned together, and the status is the worst of them.
+
+A batch wraps the same quotes in `quotes` and returns `results` in the same order:
+
+```bash
+NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+curl -s -X POST http://localhost:8080/api/v1/quotes/check-batch \
+  -H 'content-type: application/json' \
+  -d "{\"quotes\":[{\"pair\":\"EURUSD\",\"bid\":1.0841,\"ask\":1.0843,\"timestamp\":\"$NOW\"},{\"pair\":\"GBPUSD\",\"bid\":1.3001,\"ask\":1.3003,\"timestamp\":\"$NOW\"}]}"
+```
+
+An empty list or more than 100 quotes is a 400. So is a batch with one invalid quote, or one currency missing from the euro book: the whole batch is rejected, and nothing in it is logged. The limit counts quotes after the body has been read; the service does not cap the size of a request body.
 
 The check loads the euro book before it applies the rules, so this call also needs Frankfurter. A zero bid is then HTTP 200 with a `FAIL`, and the ratios are null:
 
@@ -168,15 +199,15 @@ curl -s http://localhost:8080/actuator/health
 ## How it was built
 
 - Cursor's agent worked from [`AGENTS.md`](AGENTS.md), project rules in `.cursor/rules/` and a milestone plan in [`docs/PLAN.md`](docs/PLAN.md), writing tests first.
-- M1 to M4 and M6 are in the tree, and M7 finished this README and the AI log: the build gates, the domain rules, the Frankfurter client, this API, and the daily-move script. M5 (batch checks, per-pair policy, structured logging) was skipped.
-- Every pull request had CodeRabbit and CI. M4 and M6 also went through the three Cursor reviewer rules (security, tests, quality); time was short, so M1 to M3 did not. I reviewed and merged each pull request, except M4, which the agent merged by mistake.
+- M1 to M4 and M6 were built first, and M7 finished this README and the AI log: the build gates, the domain rules, the Frankfurter client, this API, and the daily-move script. M5 (batch checks, per-pair policy, structured logging) was added later, with Claude Code.
+- Every pull request had CI, and those for M1 to M4, M6 and M7 had CodeRabbit. M5 did not. M4, M5 and M6 also went through the three Cursor reviewer rules (security, tests, quality); time was short, so M1 to M3 did not. I reviewed and merged each pull request, except M4, which the agent merged by mistake.
 - What the agent did, and the columns still to fill in: [`docs/AI-LOG.md`](docs/AI-LOG.md).
 
 ## Limitations
 
 - The reference is the ECB rate for one working day, fetched through Frankfurter and cached for 15 minutes. It is not a live market price, and the cache is local to the process.
 - There is no persistence, authentication or deployment. The UI in `ui/` is an empty page so far; section 9 of `docs/PLAN.md` has the steps.
-- One quote per request, and one policy for every pair. Nothing is logged for each check. Those were M5.
+- `GET /rates/cross` still rounds to scale 6, so a very small rate such as IDR/USD shows only two significant digits there.
 - The anomaly script scores one published observation per working day. The z-score includes that day, so a single shock is pulled toward the middle. The saved 90-day EURGBP window flags nothing at the default threshold of 3. A Monday return uses Friday's rate and is not divided by the number of calendar days.
 - The script accepts the 30 currencies Frankfurter v1 published on 2 Dec 2026. A code outside that list is rejected before the request. The service still accepts any ISO 4217 code.
 - A quote check always uses the euro book, including for a pair that does not contain EUR. `GET /rates/latest` is the call that takes another base.
