@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { latestRatesQuery } from "../api/queries";
+import { type Arrangement, DEFAULT_ARRANGEMENT } from "../shared/arrangeRates";
 import { CurrencySelect } from "../shared/CurrencySelect";
 import { ErrorNotice } from "../shared/ErrorNotice";
 import { Field } from "../shared/Field";
@@ -15,6 +16,7 @@ interface LatestRatesProps {
 
 export function LatestRates({ currencies, onUse }: LatestRatesProps) {
   const [base, setBase] = useState("EUR");
+  const [arrangement, setArrangement] = useState(DEFAULT_ARRANGEMENT);
   return (
     <section className="card" aria-labelledby="latest-heading">
       <h2 id="latest-heading">Latest rates</h2>
@@ -28,12 +30,19 @@ export function LatestRates({ currencies, onUse }: LatestRatesProps) {
           />
         )}
       </Field>
-      <Rates base={base} onUse={onUse} />
+      <Rates base={base} onUse={onUse} arrangement={arrangement} onArrange={setArrangement} />
     </section>
   );
 }
 
-function Rates({ base, onUse }: { base: string; onUse: (pair: Pair) => void }) {
+interface RatesProps {
+  base: string;
+  onUse: (pair: Pair) => void;
+  arrangement: Arrangement;
+  onArrange: (arrangement: Arrangement) => void;
+}
+
+function Rates({ base, onUse, arrangement, onArrange }: RatesProps) {
   const { data, error, refetch } = useQuery(latestRatesQuery(base));
   if (data) {
     return (
@@ -43,6 +52,8 @@ function Rates({ base, onUse }: { base: string; onUse: (pair: Pair) => void }) {
           base={data.base}
           rates={data.rates}
           caption={`Latest rates for 1 ${data.base}`}
+          arrangement={arrangement}
+          onArrange={onArrange}
           action={(quote) => (
             <button
               type="button"

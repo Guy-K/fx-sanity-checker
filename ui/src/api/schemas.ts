@@ -9,6 +9,9 @@ export const latestRatesSchema = z.object({
   rates: z.record(z.string(), rate),
 });
 
+/** `date` is the day of publication, which is before `requestedDate` when that day had none. */
+export const dailyRatesSchema = latestRatesSchema.extend({ requestedDate: z.iso.date() });
+
 export const crossRateSchema = z.object({
   base: z.string(),
   from: z.string(),
@@ -48,6 +51,7 @@ export const problemSchema = z.object({
 });
 
 export type LatestRates = z.infer<typeof latestRatesSchema>;
+export type DailyRates = z.infer<typeof dailyRatesSchema>;
 export type CrossRate = z.infer<typeof crossRateSchema>;
 export type QuoteCheckResult = z.infer<typeof quoteCheckResultSchema>;
 export type FieldError = z.infer<typeof problemSchema>["errors"][number];

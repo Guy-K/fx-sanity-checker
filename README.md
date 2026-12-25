@@ -47,6 +47,8 @@ Each result is logged at INFO as one line with `pair`, `status`, `findings`, `sp
 LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs ./mvnw spring-boot:run
 ```
 
+The UI has two pages. `/` checks a quote, and shows the reference rate for the pair and the latest rates. `/rates` shows all rates for a day, with a search and a CSV download; the day and base are in the address, as in `/rates?date=2026-12-18&base=GBP`. Both work on a phone.
+
 `analysis/fx_anomalies.py` reads one pair's Frankfurter history and prints the published days whose daily log return has an absolute sample z-score above a threshold. The default is 3. The return is the natural log of the rate divided by the previous published rate, so a Monday uses Friday and includes the weekend. The z-score uses the sample mean and sample standard deviation of those returns, and the day itself is inside that sample. A day is printed only when the absolute z-score is greater than the threshold.
 
 ## Run it
@@ -204,13 +206,13 @@ curl -s http://localhost:8080/actuator/health
 - Cursor's agent worked from [`AGENTS.md`](AGENTS.md), project rules in `.cursor/rules/` and a milestone plan in [`docs/PLAN.md`](docs/PLAN.md), writing tests first.
 - M1 to M4 and M6 were built first, and M7 finished this README and the AI log: the build gates, the domain rules, the Frankfurter client, this API, and the daily-move script. M5 (batch checks, per-pair policy, structured logging) was added later, with Claude Code.
 - Every pull request had CI, and those for M1 to M4, M6 and M7 had CodeRabbit. M5 did not. M4, M5 and M6 also went through the three Cursor reviewer rules (security, tests, quality); time was short, so M1 to M3 did not. I reviewed and merged each pull request, except M4, which the agent merged by mistake.
-- The UI is being built by Claude Code, working from section 9 of the plan and the same rules. The pull request for step U1 had CI, but it was merged before the reviewer rules or CodeRabbit had been run on it. Claude Code has since applied the three rules to U1 and U2.
+- The UI is being built by Claude Code, working from section 9 of the plan and the same rules. The pull request for step U1 had CI, but it was merged before the reviewer rules or CodeRabbit had been run on it. Claude Code has since applied the three rules to U1 and to each later step. That was not a run in Cursor.
 - What the agent did, and the columns still to fill in: [`docs/AI-LOG.md`](docs/AI-LOG.md).
 
 ## Limitations
 
 - The reference is the ECB rate for one working day, fetched through Frankfurter and cached for 15 minutes. It is not a live market price, and the cache is local to the process.
-- There is no persistence, authentication or deployment. The UI in `ui/` checks single quotes; section 9 of `docs/PLAN.md` has the steps still to come.
+- There is no persistence, authentication or deployment. The UI in `ui/` checks single quotes, not batches.
 - `GET /rates/cross` still rounds to scale 6, so a very small rate such as IDR/USD shows only two significant digits there.
 - The anomaly script scores one published observation per working day. The z-score includes that day, so a single shock is pulled toward the middle. The saved 90-day EURGBP window flags nothing at the default threshold of 3. A Monday return uses Friday's rate and is not divided by the number of calendar days.
 - The script accepts the 30 currencies Frankfurter v1 published on 2 Dec 2026. A code outside that list is rejected before the request. The service still accepts any ISO 4217 code.

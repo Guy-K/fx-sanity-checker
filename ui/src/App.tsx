@@ -1,3 +1,5 @@
+import { NavLink, Route, Routes } from "react-router";
+import { DailyRatesPage } from "./daily/DailyRatesPage";
 import { QuoteCheckPage } from "./quote/QuoteCheckPage";
 
 export function App() {
@@ -9,9 +11,16 @@ export function App() {
           Checks a quote against the European Central Bank reference rates. They are published once
           per working day. They are not live prices.
         </p>
+        <nav aria-label="Pages">
+          <NavLink to="/">Check a quote</NavLink>
+          <NavLink to="/rates">Rates by day</NavLink>
+        </nav>
       </header>
       <main>
-        <QuoteCheckPage />
+        <Routes>
+          <Route path="/" element={<QuoteCheckPage />} />
+          <Route path="/rates" element={<DailyRatesPage />} />
+        </Routes>
       </main>
     </>
   );

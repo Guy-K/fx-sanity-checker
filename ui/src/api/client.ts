@@ -2,6 +2,8 @@ import type { z } from "zod";
 import {
   type CrossRate,
   crossRateSchema,
+  type DailyRates,
+  dailyRatesSchema,
   type FieldError,
   type LatestRates,
   latestRatesSchema,
@@ -49,6 +51,15 @@ export interface QuoteToCheck {
 
 export function getLatestRates(base: string, signal?: AbortSignal): Promise<LatestRates> {
   return call(`/rates/latest?${new URLSearchParams({ base })}`, latestRatesSchema, { signal });
+}
+
+/** The rates that applied on a day, which is an ISO date. */
+export function getDailyRates(
+  date: string,
+  base: string,
+  signal?: AbortSignal,
+): Promise<DailyRates> {
+  return call(`/rates/daily?${new URLSearchParams({ date, base })}`, dailyRatesSchema, { signal });
 }
 
 export function getCrossRate(from: string, to: string, signal?: AbortSignal): Promise<CrossRate> {

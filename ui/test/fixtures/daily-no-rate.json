@@ -1,0 +1,7 @@
+{
+  "detail": "No reference rate for CYP on 2026-12-18",
+  "instance": "/api/v1/rates/daily",
+  "status": 400,
+  "title": "Bad Request",
+  "type": "about:blank"
+}

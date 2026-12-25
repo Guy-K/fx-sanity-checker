@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.not;
 import static org.mockito.Mockito.mockingDetails;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -61,5 +62,13 @@ class ApiContextSmokeTest {
     mvc.perform(get("/actuator/info")).andExpect(status().isNotFound());
     mvc.perform(get("/actuator/env")).andExpect(status().isNotFound());
     mvc.perform(get("/actuator/health/liveness")).andExpect(status().isNotFound());
+  }
+
+  @Test
+  void theAddressOfAUiPageOpensTheUi() throws Exception {
+    mvc.perform(get("/rates").param("date", "2026-12-18"))
+        .andExpect(status().isOk())
+        .andExpect(forwardedUrl("/index.html"));
+    mvc.perform(get("/other")).andExpect(status().isNotFound());
   }
 }

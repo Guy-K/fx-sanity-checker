@@ -31,6 +31,7 @@ function QuoteCheck({ currencies }: { currencies: readonly string[] }) {
 
   return (
     <div className="quote-check">
+      <title>FX Rate Sanity Checker</title>
       <QuoteForm
         id={FORM_ID}
         currencies={currencies}
