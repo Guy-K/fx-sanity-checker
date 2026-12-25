@@ -9,8 +9,8 @@ it("has a row for each currency, by code, with the date of publication", () => {
 
   expect(name).toBe("fx-rates-EUR-2026-12-18.csv");
   expect(text).toBe(
-    "\uFEFFdate,base,currency,name,rate\r\n" +
-      "2026-12-18,EUR,ISK,Icelandic Króna,148.5\r\n" +
+    "date,base,currency,name,rate\r\n" +
+      "2026-12-18,EUR,ISK,Icelandic Krona,148.5\r\n" +
       "2026-12-18,EUR,USD,US Dollar,1.0704\r\n",
   );
 });
@@ -19,6 +19,19 @@ it("puts the currencies in order", () => {
   const { text } = ratesCsv({ ...DAY, rates: { GBP: 0.8, USD: 1.07, AUD: 1.6, CHF: 0.9 } });
 
   expect(text.match(/(?<=EUR,)[A-Z]{3}/g)).toEqual(["AUD", "CHF", "GBP", "USD"]);
+});
+
+it("is plain ASCII for every currency the ECB has published", () => {
+  const codes =
+    "AUD BGN BRL CAD CHF CNY CYP CZK DKK EEK EUR GBP HKD HRK HUF IDR ILS INR ISK JPY KRW LTL LVL " +
+    "MTL MXN MYR NOK NZD PHP PLN ROL RON RUB SEK SGD SIT SKK THB TRL TRY USD ZAR";
+  const rates = Object.fromEntries(codes.split(" ").map((code) => [code, 1]));
+
+  const { text } = ratesCsv({ ...DAY, rates });
+
+  expect(text).toMatch(/^[\r\n -~]+$/);
+  expect(text).toContain(",ISK,Icelandic Krona,1\r\n");
+  expect(text).toContain(",ROL,Romanian Leu (1952-2006),1\r\n");
 });
 
 it.each([

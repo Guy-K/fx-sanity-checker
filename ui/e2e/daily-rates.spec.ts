@@ -67,6 +67,7 @@ test("the rates can be searched, sorted and downloaded", async ({ page }) => {
   expect(download.suggestedFilename()).toBe("fx-rates-EUR-2026-12-18.csv");
   const lines = (await readFile(await download.path(), "utf8")).split("\r\n");
   expect(lines).toHaveLength(15);
+  expect(lines[0]).toBe("date,base,currency,name,rate");
   expect(lines[1]).toBe("2026-12-18,EUR,AUD,Australian Dollar,1.6412");
   expect(lines).toContain("2026-12-18,EUR,IDR,Indonesian Rupiah,19709.66");
 });
