@@ -3,7 +3,13 @@ import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import { respondWith, saved } from "../../test/respond";
 import { ApiError } from "./client";
-import { crossRateQuery, dailyRatesQuery, latestRatesQuery, shouldRetry } from "./queries";
+import {
+  createQueryClient,
+  crossRateQuery,
+  dailyRatesQuery,
+  latestRatesQuery,
+  shouldRetry,
+} from "./queries";
 
 describe("latestRatesQuery", () => {
   it("loads the rates for its base and keeps them for five minutes", async () => {
@@ -68,6 +74,25 @@ describe("crossRateQuery", () => {
       "/api/v1/rates/cross?from=GBP&to=JPY",
       "/api/v1/rates/cross?from=JPY&to=GBP",
     ]);
+  });
+});
+
+it("the latest rates and a cross rate do not share a cache entry", () => {
+  expect(latestRatesQuery("EUR").queryKey).toEqual(["rates", "latest", "EUR"]);
+  expect(crossRateQuery("EUR", "USD").queryKey).toEqual(["rates", "cross", "EUR", "USD"]);
+});
+
+describe("createQueryClient", () => {
+  it("retries with the default delay", () => {
+    const { queries } = createQueryClient().getDefaultOptions();
+
+    expect(queries).toEqual({ retry: shouldRetry });
+  });
+
+  it("can retry at once", () => {
+    const { queries } = createQueryClient({ retryDelay: 0 }).getDefaultOptions();
+
+    expect(queries).toEqual({ retry: shouldRetry, retryDelay: 0 });
   });
 });
 
