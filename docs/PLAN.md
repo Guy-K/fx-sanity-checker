@@ -14,7 +14,7 @@ This file is the source of truth for the Cursor agent. Work one milestone at a t
 - Quality gates in CI, AI reviewers on pull requests, an honest AI log.
 
 **Out of scope**
-- Persistence, authentication, a UI, live market data, deployment.
+- Persistence, authentication, live market data, deployment. A UI was out of scope for M1 to M7 and is now planned in section 9.
 - Anything that pretends ECB daily reference rates are live prices. They are published once per working day (around 16:00 CET), so the checker is a sanity check, not a pricing engine. Say so in the README.
 
 ## 2. Decisions
@@ -182,3 +182,41 @@ Keep it honest: it's a one-day personal project, not production.
 - **Frankfurter down or changed:** tests use fixtures, so the build never depends on it; the demo can fall back to the tests.
 - **Spring Boot 4 differences from 3.x** (e.g. Jackson 3): let the agent follow what Initializr generates rather than older examples.
 - **Costs:** Cursor Pro for a month; CodeRabbit, CodeQL, Dependabot and GitHub Actions are free on a public repo. The optional Claude reviewer in `docs/optional/` needs an Anthropic API key.
+
+## 9. UI
+
+Added on 25 Dec 2026, after the interview version. The loop in section 4 applies: one step at a time, tests first, one pull request per step, and Guy merges before the next step starts.
+
+**In scope**
+- Phase 1 (U1 to U4): one page that checks a single quote and offers everything the API does, which is the quote check, the cross rate and the latest rates.
+- Phase 2 (U5 and U6): a page with all rates for a chosen day.
+- Two extras: each figure shown against its limit, and a CSV download of a day's rates.
+
+**Later, not now:** a history of checks, batch checks in the UI, day-on-day changes and charts.
+
+| Area | Choice | Why |
+|---|---|---|
+| Stack | React 19, TypeScript 7, Vite 8, on Node 22.22 or later (CI uses Node 26) | Widely used, with strong testing tools |
+| Location | `ui/` in this repo, packaged into the Spring Boot jar from U4 | One thing to run, one origin, so no CORS |
+| Formatting and lint | Biome, with its accessibility, React and test rules; warnings fail the build | One tool. typescript-eslint 8.77 does not accept TypeScript 7 |
+| Types | `strict`, plus `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes` | Missing rates and null figures must be handled |
+| Tests | Vitest, Testing Library, jsdom; `fetch` throws unless a test stubs it | No network in tests |
+| Coverage gate | 80% lines, 70% branches, nothing excluded | The JaCoCo limits |
+| Data and routing | TanStack Query (from U2), React Router (from U6), Zod (from U2) | Caching and retries, two pages, checked input and responses |
+| Test strength | Stryker at 70% on the UI's logic (from U2) | The PIT limit |
+| Browser tests | Playwright with axe accessibility checks (from U3), with a stand-in for Frankfurter | A real browser, still no outside network |
+| Styling | Plain CSS, light and dark | No extra dependency |
+
+Dependencies are added in the step that first uses them, at exact versions.
+
+| Step | Goal | Done when |
+|---|---|---|
+| U1 | Tooling: an empty app with every check above that applies to it, a CI job and Dependabot | `npm run verify` passes locally and in CI, and a deliberate formatting, lint, type or coverage fault makes it fail |
+| U2 | API layer: typed calls to the three endpoints | Every success and error body the API can return is tested against saved responses |
+| U3 | Quote check: form, result with all findings, and the reference rate for the pair | Each finding, field error and the 502 case is shown and tested |
+| U4 | Latest rates table; the UI is packaged into the jar | Phase 1 passes end to end against the packaged app |
+| U5 | Back end: rates for a date and base, for example `GET /api/v1/rates/daily?date=2026-12-18&base=EUR` | `./mvnw -B verify` and PIT pass; dates before 4 Jan 1999 and in the future are 400 |
+| U6 | Rates-by-day page, with the CSV download | Phase 2 passes end to end |
+| U7 | Limits display, after M5's per-pair limits | Each figure is shown against the limit that applied to it |
+
+ECB rates are not published at weekends or on TARGET holidays. Frankfurter answers such a date with the last published day and that day's date, so the page must show both dates.
