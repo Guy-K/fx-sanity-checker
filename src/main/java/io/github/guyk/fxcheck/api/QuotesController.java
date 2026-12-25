@@ -13,6 +13,7 @@ import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -44,6 +45,12 @@ public final class QuotesController {
   @PostMapping(path = "/check-batch", consumes = MediaType.APPLICATION_JSON_VALUE)
   public CheckQuotesResponse checkBatch(@Valid @RequestBody CheckQuotesRequest request) {
     return new CheckQuotesResponse(checkAll(request.quotes()));
+  }
+
+  @GetMapping("/limits")
+  public QuoteLimitsResponse limits(@Valid QuoteLimitsQuery query) {
+    CurrencyPair pair = CurrencyPair.parse(query.pair());
+    return QuoteLimitsResponse.of(pair, checker.policyFor(pair));
   }
 
   /** Every quote uses the same book. Nothing is logged unless all of them could be checked. */

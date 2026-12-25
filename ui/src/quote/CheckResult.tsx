@@ -1,8 +1,11 @@
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import type { QuoteToCheck } from "../api/client";
+import { quoteLimitsQuery } from "../api/queries";
 import type { QuoteCheckResult } from "../api/schemas";
 import { formatBps, formatRate } from "../shared/format";
 import { StatusBadge } from "../shared/StatusBadge";
+import { ageLimits, limitUse } from "./limitUse";
 
 const SUMMARY = {
   PASS: "No problems found.",
@@ -18,6 +21,8 @@ interface CheckResultProps {
 /** Takes the focus when it appears, so a phone scrolls to it and a screen reader reads it. */
 export function CheckResult({ quote, result }: CheckResultProps) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const limits = useQuery(quoteLimitsQuery(quote.pair));
+  const found = new Set(result.findings.map(({ code }) => code));
   useEffect(() => heading.current?.focus(), []);
 
   return (
@@ -43,9 +48,23 @@ export function CheckResult({ quote, result }: CheckResultProps) {
       <dl className="figures">
         <Figure name="Mid" value={result.mid} format={formatRate} />
         <Figure name="Reference rate" value={result.referenceRate} format={formatRate} />
-        <Figure name="Spread" value={result.spreadBps} format={basisPoints} />
-        <Figure name="Deviation" value={result.deviationBps} format={basisPoints} />
+        <Figure
+          name="Spread"
+          value={result.spreadBps}
+          format={basisPoints}
+          limit={limits.data?.maxSpreadBps}
+          over={found.has("SPREAD_TOO_WIDE")}
+        />
+        <Figure
+          name="Deviation"
+          value={result.deviationBps}
+          format={basisPoints}
+          limit={limits.data?.maxDeviationBps}
+          over={found.has("DEVIATION_TOO_LARGE")}
+        />
       </dl>
+      {limits.data && <p className="hint">{ageLimits(limits.data)}</p>}
+      {limits.isError && <p className="hint">The limits could not be loaded.</p>}
     </section>
   );
 }
@@ -54,14 +73,39 @@ interface FigureProps {
   name: string;
   value: number | null;
   format: (value: number) => string;
+  /** Without one, the figure is shown alone. */
+  limit?: number | undefined;
+  over?: boolean;
 }
 
-function Figure({ name, value, format }: FigureProps) {
+function Figure({ name, value, format, limit, over = false }: FigureProps) {
   return (
     <div>
       <dt>{name}</dt>
-      <dd>{value === null ? "Not calculated" : format(value)}</dd>
+      <dd>
+        {value === null ? "Not calculated" : format(value)}
+        {value !== null && limit !== undefined && (
+          <LimitUse {...limitUse(value, limit, over)} over={over} />
+        )}
+      </dd>
     </div>
+  );
+}
+
+interface LimitUseProps {
+  percent: number;
+  text: string;
+  over: boolean;
+}
+
+function LimitUse({ percent, text, over }: LimitUseProps) {
+  return (
+    <>
+      <span className="hint limit-use">{text}</span>
+      <span className={over ? "limit-bar over" : "limit-bar"} aria-hidden="true">
+        <span style={{ width: `${percent}%` }} />
+      </span>
+    </>
   );
 }
 

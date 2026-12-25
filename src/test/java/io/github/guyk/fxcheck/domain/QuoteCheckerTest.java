@@ -371,6 +371,20 @@ class QuoteCheckerTest {
   }
 
   @Test
+  void policyFor_returnsThePairPolicyOnlyForThatPair() {
+    QuoteCheckPolicy wide = policy(50, 300, Duration.ofMinutes(1), 2);
+    QuoteChecker checker =
+        new QuoteChecker(CLOCK, QuoteCheckPolicy.defaults(), Map.of(EURUSD, wide));
+
+    assertThat(checker.policyFor(EURUSD)).isEqualTo(wide);
+    assertThat(checker.policyFor(CurrencyPair.parse("USDEUR")))
+        .isEqualTo(QuoteCheckPolicy.defaults());
+    assertThatThrownBy(() -> checker.policyFor(null))
+        .isInstanceOf(NullPointerException.class)
+        .hasMessage("pair");
+  }
+
+  @Test
   void constructor_copiesThePairPolicies() {
     Map<CurrencyPair, QuoteCheckPolicy> pairs = new HashMap<>();
     QuoteChecker checker = new QuoteChecker(CLOCK, QuoteCheckPolicy.defaults(), pairs);

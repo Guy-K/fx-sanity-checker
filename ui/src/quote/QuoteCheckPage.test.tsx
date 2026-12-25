@@ -8,6 +8,7 @@ const LATEST: Record<string, Answer> = { "GET /rates/latest?base=EUR": [200, sav
 const RATES: Record<string, Answer> = {
   ...LATEST,
   "GET /rates/cross?from=EUR&to=USD": [200, saved("cross-eur-usd")],
+  "GET /quotes/limits?pair=EURUSD": [200, saved("limits-eurusd")],
 };
 const DOWN: Answer = [502, saved("latest-aed")];
 
@@ -243,6 +244,45 @@ describe("a check", () => {
     for (const name of ["Mid", "Reference rate", "Spread", "Deviation"]) {
       expect(figure(name)).toHaveTextContent("Not calculated");
     }
+  });
+
+  it("shows how much of its limit each figure uses", async () => {
+    fakeApi({ ...RATES, "POST /quotes/check": [200, saved("check-pass")] });
+    const user = renderApp();
+    await fillPrices(user);
+
+    await check(user);
+
+    expect(await screen.findByText(/^Limits on age: 5 minutes/)).toBeInTheDocument();
+    expect(figure("Spread")).toHaveTextContent("1.87 basis points9% of the limit of 20");
+    expect(figure("Deviation")).toHaveTextContent("of the limit of 100");
+    expect(figure("Mid")).not.toHaveTextContent("limit");
+  });
+
+  it("says when a figure is over its limit", async () => {
+    fakeApi({ ...RATES, "POST /quotes/check": [200, saved("check-fail")] });
+    const user = renderApp();
+    await fillPrices(user);
+
+    await check(user);
+
+    await screen.findByText(/^Limits on age/);
+    expect(figure("Deviation")).toHaveTextContent("Over the limit of 100");
+  });
+
+  it("still shows the result when the limits cannot be loaded", async () => {
+    fakeApi({
+      ...RATES,
+      "GET /quotes/limits?pair=EURUSD": [500, ""],
+      "POST /quotes/check": [200, saved("check-pass")],
+    });
+    const user = renderApp();
+    await fillPrices(user);
+
+    await check(user);
+
+    expect(await screen.findByText("The limits could not be loaded.")).toBeInTheDocument();
+    expect(figure("Spread")).toHaveTextContent(/^1\.87 basis points$/);
   });
 
   it("keeps showing what was checked while the form changes", async () => {

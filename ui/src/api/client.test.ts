@@ -1,7 +1,14 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { respondWith, saved } from "../../test/respond";
-import { ApiError, checkQuote, getCrossRate, getDailyRates, getLatestRates } from "./client";
+import {
+  ApiError,
+  checkQuote,
+  getCrossRate,
+  getDailyRates,
+  getLatestRates,
+  getQuoteLimits,
+} from "./client";
 
 const QUOTE = {
   pair: "EURUSD",
@@ -102,6 +109,21 @@ describe("getDailyRates", () => {
     expect(error.fieldErrors).toEqual([
       { field: "base", message: "must be an ISO 4217 currency code" },
     ]);
+  });
+});
+
+it("getQuoteLimits returns the limits of a pair", async () => {
+  const fetch = respondWith(200, saved("limits-eurusd"));
+
+  const limits = await getQuoteLimits("EURUSD");
+
+  expect(fetch.mock.calls[0]?.[0]).toBe("/api/v1/quotes/limits?pair=EURUSD");
+  expect(limits).toEqual({
+    pair: "EURUSD",
+    maxSpreadBps: 20,
+    maxDeviationBps: 100,
+    maxQuoteAgeSeconds: 300,
+    maxReferenceAgeDays: 4,
   });
 });
 

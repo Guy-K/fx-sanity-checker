@@ -40,6 +40,11 @@ public final class QuoteChecker {
     this.pairPolicies = Map.copyOf(Objects.requireNonNull(pairPolicies, "pairPolicies"));
   }
 
+  /** The limits that {@link #check} applies to a quote for {@code pair}. */
+  public QuoteCheckPolicy policyFor(CurrencyPair pair) {
+    return pairPolicies.getOrDefault(Objects.requireNonNull(pair, "pair"), defaultPolicy);
+  }
+
   /**
    * Checks {@code quote} against {@code reference}. Time comes only from the injected clock, and
    * the clock's zone decides which calendar day is "today". When bid or ask is not positive, spread
@@ -49,7 +54,7 @@ public final class QuoteChecker {
     Objects.requireNonNull(quote, "quote");
     Objects.requireNonNull(reference, "reference");
 
-    QuoteCheckPolicy policy = pairPolicies.getOrDefault(quote.pair(), defaultPolicy);
+    QuoteCheckPolicy policy = policyFor(quote.pair());
     List<Finding> findings = new ArrayList<>();
     boolean positivePrices = quote.bid().signum() > 0 && quote.ask().signum() > 0;
     BigDecimal mid = null;

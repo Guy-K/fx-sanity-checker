@@ -3,7 +3,13 @@ import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import { respondWith, saved } from "../../test/respond";
 import { ApiError } from "./client";
-import { crossRateQuery, dailyRatesQuery, latestRatesQuery, shouldRetry } from "./queries";
+import {
+  crossRateQuery,
+  dailyRatesQuery,
+  latestRatesQuery,
+  quoteLimitsQuery,
+  shouldRetry,
+} from "./queries";
 
 describe("latestRatesQuery", () => {
   it("loads the rates for its base and keeps them for five minutes", async () => {
@@ -67,6 +73,22 @@ describe("crossRateQuery", () => {
     expect(fetch.mock.calls.map(([url]) => url)).toEqual([
       "/api/v1/rates/cross?from=GBP&to=JPY",
       "/api/v1/rates/cross?from=JPY&to=GBP",
+    ]);
+  });
+});
+
+describe("quoteLimitsQuery", () => {
+  it("keeps each pair apart", async () => {
+    const fetch = respondWith(200, saved("limits-eurusd"));
+    const client = new QueryClient();
+
+    await client.fetchQuery(quoteLimitsQuery("EURUSD"));
+    await client.fetchQuery(quoteLimitsQuery("EURUSD"));
+    await client.fetchQuery(quoteLimitsQuery("USDEUR"));
+
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      "/api/v1/quotes/limits?pair=EURUSD",
+      "/api/v1/quotes/limits?pair=USDEUR",
     ]);
   });
 });
