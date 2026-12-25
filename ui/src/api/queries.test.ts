@@ -1,0 +1,73 @@
+// @vitest-environment node
+import { QueryClient } from "@tanstack/react-query";
+import { describe, expect, it, vi } from "vitest";
+import { respondWith, saved } from "../../test/respond";
+import { ApiError } from "./client";
+import { crossRateQuery, latestRatesQuery, shouldRetry } from "./queries";
+
+describe("latestRatesQuery", () => {
+  it("loads the rates for its base and keeps them for five minutes", async () => {
+    vi.useFakeTimers({ now: 0 });
+    const fetch = respondWith(200, saved("latest-eur"));
+    const client = new QueryClient();
+
+    const latest = await client.fetchQuery(latestRatesQuery("EUR"));
+    vi.setSystemTime(5 * 60_000 - 1);
+    await client.fetchQuery(latestRatesQuery("EUR"));
+    expect(fetch).toHaveBeenCalledTimes(1);
+    vi.setSystemTime(5 * 60_000);
+    await client.fetchQuery(latestRatesQuery("EUR"));
+
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(latest.rates.USD).toBe(1.0695);
+    vi.useRealTimers();
+  });
+
+  it("keeps each base apart", async () => {
+    const fetch = respondWith(200, saved("latest-eur"));
+    const client = new QueryClient();
+
+    await client.fetchQuery(latestRatesQuery("EUR"));
+    await client.fetchQuery(latestRatesQuery("USD"));
+
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      "/api/v1/rates/latest?base=EUR",
+      "/api/v1/rates/latest?base=USD",
+    ]);
+  });
+});
+
+describe("crossRateQuery", () => {
+  it("keeps each direction of a pair apart", async () => {
+    const fetch = respondWith(200, saved("cross-gbp-jpy"));
+    const client = new QueryClient();
+
+    await client.fetchQuery(crossRateQuery("GBP", "JPY"));
+    await client.fetchQuery(crossRateQuery("GBP", "JPY"));
+    await client.fetchQuery(crossRateQuery("JPY", "GBP"));
+
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      "/api/v1/rates/cross?from=GBP&to=JPY",
+      "/api/v1/rates/cross?from=JPY&to=GBP",
+    ]);
+  });
+});
+
+describe("shouldRetry", () => {
+  it.each([
+    ["unavailable", true],
+    ["unreachable", true],
+    ["rejected", false],
+    ["unexpected", false],
+  ] as const)("after the first %s failure: %s", (kind, expected) => {
+    expect(shouldRetry(0, new ApiError(kind, "message"))).toBe(expected);
+  });
+
+  it("stops after one retry", () => {
+    expect(shouldRetry(1, new ApiError("unavailable", "message"))).toBe(false);
+  });
+
+  it("does not retry an error that did not come from the API", () => {
+    expect(shouldRetry(0, new Error("bug"))).toBe(false);
+  });
+});

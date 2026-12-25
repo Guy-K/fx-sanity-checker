@@ -1,0 +1,8 @@
+{
+  "detail": "The request is not valid",
+  "instance": "/api/v1/rates/latest",
+  "status": 400,
+  "title": "Bad Request",
+  "type": "about:blank",
+  "errors": [{ "field": "base", "message": "must be an ISO 4217 currency code" }]
+}

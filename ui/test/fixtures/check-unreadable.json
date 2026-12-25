@@ -1,0 +1,7 @@
+{
+  "detail": "The request body could not be read",
+  "instance": "/api/v1/quotes/check",
+  "status": 400,
+  "title": "Bad Request",
+  "type": "about:blank"
+}

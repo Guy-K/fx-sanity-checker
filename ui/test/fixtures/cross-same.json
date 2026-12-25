@@ -1,0 +1,8 @@
+{
+  "detail": "The request is not valid",
+  "instance": "/api/v1/rates/cross",
+  "status": 400,
+  "title": "Bad Request",
+  "type": "about:blank",
+  "errors": [{ "field": "to", "message": "Currencies must differ" }]
+}

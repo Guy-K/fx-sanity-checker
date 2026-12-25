@@ -8,13 +8,13 @@ Java 25, Spring Boot 4.x, Maven wrapper. Package root `io.github.guyk.fxcheck`. 
 - Work on a branch named `m<N>-<slug>`, never on `main`.
 - **Tests first.** For domain code, write the tests, show me the list, then implement.
 - After every change: `./mvnw spotless:apply`, then `./mvnw -B verify`. Fix failures until it's green before you say a milestone is done. For domain changes, also run `./mvnw -B org.pitest:pitest-maven:mutationCoverage`.
-- For UI changes, in `ui/`: `npm run format`, then `npm run verify`, until it's green. Work on the U-steps in `docs/PLAN.md` section 9 the same way as milestones, tests first.
+- For UI changes, in `ui/`: `npm run format`, then `npm run verify`, until it's green. For changes in `ui/src/api`, also run `npm run mutation`. Work on the U-steps in `docs/PLAN.md` section 9 the same way as milestones, tests first.
 - Small commits with Conventional Commit messages (`feat:`, `test:`, `fix:`, `chore:`, `docs:`).
 - At the end of a milestone, append a **draft** entry to `docs/AI-LOG.md`: what you did, decisions you made, anything you were unsure about. Never fill in my columns.
 
 ## Never, without asking me first
 
-- Lower a threshold, disable or skip a check or test, add `@SuppressWarnings`, `@SuppressFBWarnings`, `@Disabled`, or exclusions to Spotless, JaCoCo, SpotBugs, PIT or ArchUnit. In `ui/`, the same goes for Biome, TypeScript and coverage settings, `biome-ignore`, `@ts-ignore`, `@ts-expect-error` and `any`.
+- Lower a threshold, disable or skip a check or test, add `@SuppressWarnings`, `@SuppressFBWarnings`, `@Disabled`, or exclusions to Spotless, JaCoCo, SpotBugs, PIT or ArchUnit. In `ui/`, the same goes for Biome, TypeScript, coverage and Stryker settings, `biome-ignore`, `@ts-ignore`, `@ts-expect-error` and `any`.
 - Add a dependency or plugin that `docs/PLAN.md` doesn't list.
 - Change `.github/`, `.cursor/`, `.coderabbit.yaml`, `.githooks/` or `AGENTS.md`.
 - Use Lombok, SNAPSHOT or milestone versions.

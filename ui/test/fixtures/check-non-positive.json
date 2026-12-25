@@ -1,0 +1,14 @@
+{
+  "status": "FAIL",
+  "findings": [
+    {
+      "code": "NON_POSITIVE_PRICE",
+      "severity": "FAIL",
+      "message": "Bid and ask must both be positive"
+    }
+  ],
+  "mid": null,
+  "referenceRate": null,
+  "spreadBps": null,
+  "deviationBps": null
+}

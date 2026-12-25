@@ -1,0 +1,13 @@
+{
+  "detail": "The request is not valid",
+  "instance": "/api/v1/quotes/check",
+  "status": 400,
+  "title": "Bad Request",
+  "type": "about:blank",
+  "errors": [
+    { "field": "bid", "message": "must not be null" },
+    { "field": "timestamp", "message": "must not be null" },
+    { "field": "pair", "message": "Unknown currency: QQQ" },
+    { "field": "ask", "message": "scale must be between -16 and 16" }
+  ]
+}

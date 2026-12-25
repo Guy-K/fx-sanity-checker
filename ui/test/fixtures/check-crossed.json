@@ -1,0 +1,10 @@
+{
+  "status": "FAIL",
+  "findings": [
+    { "code": "CROSSED_OR_LOCKED", "severity": "FAIL", "message": "Ask must be above the bid" }
+  ],
+  "mid": 1.0695,
+  "referenceRate": 1.0695,
+  "spreadBps": -1.870032725572698,
+  "deviationBps": 0
+}

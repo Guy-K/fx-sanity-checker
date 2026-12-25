@@ -1,0 +1,24 @@
+{
+  "status": "FAIL",
+  "findings": [
+    {
+      "code": "SPREAD_TOO_WIDE",
+      "severity": "WARN",
+      "message": "Spread is wider than the configured limit"
+    },
+    {
+      "code": "DEVIATION_TOO_LARGE",
+      "severity": "FAIL",
+      "message": "Mid deviates from the reference rate by more than the configured limit"
+    },
+    {
+      "code": "FUTURE_QUOTE",
+      "severity": "FAIL",
+      "message": "Quote timestamp is more than 5 seconds ahead of the clock"
+    }
+  ],
+  "mid": 1.205,
+  "referenceRate": 1.0695,
+  "spreadBps": 82.98755186721992,
+  "deviationBps": 1266.947171575503
+}
