@@ -3,7 +3,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import { respondWith, saved } from "../../test/respond";
 import { ApiError } from "./client";
-import { crossRateQuery, latestRatesQuery, shouldRetry } from "./queries";
+import { crossRateQuery, dailyRatesQuery, latestRatesQuery, shouldRetry } from "./queries";
 
 describe("latestRatesQuery", () => {
   it("loads the rates for its base and keeps them for five minutes", async () => {
@@ -33,6 +33,24 @@ describe("latestRatesQuery", () => {
     expect(fetch.mock.calls.map(([url]) => url)).toEqual([
       "/api/v1/rates/latest?base=EUR",
       "/api/v1/rates/latest?base=USD",
+    ]);
+  });
+});
+
+describe("dailyRatesQuery", () => {
+  it("keeps each day and base apart", async () => {
+    const fetch = respondWith(200, saved("daily-sunday"));
+    const client = new QueryClient();
+
+    await client.fetchQuery(dailyRatesQuery("2026-12-20", "EUR"));
+    await client.fetchQuery(dailyRatesQuery("2026-12-20", "EUR"));
+    await client.fetchQuery(dailyRatesQuery("2026-12-18", "EUR"));
+    await client.fetchQuery(dailyRatesQuery("2026-12-20", "USD"));
+
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      "/api/v1/rates/daily?date=2026-12-20&base=EUR",
+      "/api/v1/rates/daily?date=2026-12-18&base=EUR",
+      "/api/v1/rates/daily?date=2026-12-20&base=USD",
     ]);
   });
 });

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { respondWith, saved } from "../../test/respond";
-import { ApiError, checkQuote, getCrossRate, getLatestRates } from "./client";
+import { ApiError, checkQuote, getCrossRate, getDailyRates, getLatestRates } from "./client";
 
 const QUOTE = {
   pair: "EURUSD",
@@ -69,6 +69,39 @@ describe("getLatestRates", () => {
     expect(error.kind).toBe("unavailable");
     expect(error.message).toBe("Reference rates are unavailable");
     expect(error.fieldErrors).toEqual([]);
+  });
+});
+
+describe("getDailyRates", () => {
+  it("returns both dates, the base and the rates", async () => {
+    const fetch = respondWith(200, saved("daily-sunday"));
+
+    const daily = await getDailyRates("2026-12-20", "EUR");
+
+    expect(fetch.mock.calls[0]?.[0]).toBe("/api/v1/rates/daily?date=2026-12-20&base=EUR");
+    expect(daily.requestedDate).toBe("2026-12-20");
+    expect(daily.date).toBe("2026-12-18");
+    expect(daily.base).toBe("EUR");
+    expect(daily.rates.USD).toBe(1.0704);
+  });
+
+  it("reports a base without a rate that day", async () => {
+    respondWith(400, saved("daily-no-rate"));
+
+    const error = await failure(getDailyRates("2026-12-18", "CYP"));
+
+    expect(error.kind).toBe("rejected");
+    expect(error.message).toBe("No reference rate for CYP on 2026-12-18");
+  });
+
+  it("reports the field error for an unknown base", async () => {
+    respondWith(400, saved("daily-unknown-base"));
+
+    const error = await failure(getDailyRates("2026-12-18", "QQQ"));
+
+    expect(error.fieldErrors).toEqual([
+      { field: "base", message: "must be an ISO 4217 currency code" },
+    ]);
   });
 });
 

@@ -101,6 +101,12 @@ button.primary {
 }
 
 button[aria-disabled="true"] {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+button.primary[aria-disabled="true"] {
+  color: var(--on-accent);
   cursor: progress;
 }
 
@@ -121,6 +127,42 @@ button[aria-disabled="true"] {
   display: grid;
   gap: 0.75rem;
   padding: 1rem;
+}
+
+nav {
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  gap: 1.5rem;
+}
+
+nav a {
+  align-items: center;
+  border-bottom: 3px solid transparent;
+  color: var(--accent);
+  display: flex;
+  min-height: var(--tap);
+  text-decoration: none;
+}
+
+nav a[aria-current="page"] {
+  border-color: var(--accent);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.day,
+.steps {
+  align-items: start;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.steps {
+  grid-template-columns: 1fr 1fr;
+}
+
+.download {
+  justify-self: start;
 }
 
 .quote-check,
@@ -281,6 +323,14 @@ fieldset {
   border-top: 0;
 }
 
+.rates thead button {
+  background: none;
+  border: 0;
+  font-weight: 600;
+  padding: 0;
+  text-align: inherit;
+}
+
 .rates tbody th {
   font-weight: 400;
 }
@@ -325,6 +375,11 @@ fieldset {
   color: var(--fail);
 }
 
+.notice-warn {
+  background: var(--warn-tint);
+  color: var(--warn);
+}
+
 @media (min-width: 48rem) {
   body {
     padding: 2rem;
@@ -332,6 +387,15 @@ fieldset {
 
   .quote-check {
     grid-template-columns: 1fr 1fr;
+  }
+
+  .day {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .steps {
+    /* Level with the date, below its label. */
+    margin-top: 1.75rem;
   }
 
   .quote-check > form {

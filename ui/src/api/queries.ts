@@ -1,5 +1,5 @@
 import { QueryClient, queryOptions } from "@tanstack/react-query";
-import { ApiError, getCrossRate, getLatestRates } from "./client";
+import { ApiError, getCrossRate, getDailyRates, getLatestRates } from "./client";
 
 /** Rates change once a working day, and the service keeps its own copy for 15 minutes. */
 const STALE_TIME_MS = 5 * 60_000;
@@ -8,6 +8,14 @@ export function latestRatesQuery(base: string) {
   return queryOptions({
     queryKey: ["rates", "latest", base],
     queryFn: ({ signal }) => getLatestRates(base, signal),
+    staleTime: STALE_TIME_MS,
+  });
+}
+
+export function dailyRatesQuery(date: string, base: string) {
+  return queryOptions({
+    queryKey: ["rates", "daily", date, base],
+    queryFn: ({ signal }) => getDailyRates(date, base, signal),
     staleTime: STALE_TIME_MS,
   });
 }

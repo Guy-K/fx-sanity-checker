@@ -18,8 +18,23 @@ const EUR_RATES = {
   ZAR: 18.9841,
 };
 
-function rebased(base) {
-  const all = { EUR: 1, ...EUR_RATES };
+// Replaced by the euro on 1 January 2008.
+const CYPRUS_POUND = 0.585274;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const isoDay = (date) => date.toISOString().slice(0, 10);
+
+/** The last weekday up to the asked one. Undefined before the first rates. Ignores holidays. */
+function published(asked) {
+  const date = new Date(Math.min(Date.parse(asked), Date.now()));
+  while (date.getUTCDay() % 6 === 0) {
+    date.setTime(date.getTime() - DAY_MS);
+  }
+  return isoDay(date) < "1999-01-04" ? undefined : isoDay(date);
+}
+
+function rebased(base, date) {
+  const all = { EUR: 1, ...EUR_RATES, ...(date < "2008-01-01" ? { CYP: CYPRUS_POUND } : {}) };
   const divisor = all[base];
   if (divisor === undefined) {
     return undefined;
@@ -34,22 +49,17 @@ function rebased(base) {
   );
 }
 
+/** The latest rates are always from today, also at a weekend, so that they are never stale. */
+function answer(day, base) {
+  const date = day === "latest" ? isoDay(new Date()) : published(day);
+  const rates = date && rebased(base, date);
+  return rates && { amount: 1, base, date, rates };
+}
+
 createServer((request, response) => {
   const url = new URL(request.url, "http://localhost");
-  const rates = rebased(url.searchParams.get("from") ?? "EUR");
-  const found = url.pathname === "/v1/latest" && rates !== undefined;
+  const day = /^\/v1\/(latest|\d{4}-\d{2}-\d{2})$/.exec(url.pathname)?.[1];
+  const found = day && answer(day, url.searchParams.get("from") ?? "EUR");
   response.writeHead(found ? 200 : 404, { "content-type": "application/json" });
-  response.end(
-    JSON.stringify(
-      found
-        ? {
-            amount: 1,
-            base: url.searchParams.get("from") ?? "EUR",
-            // Today, so that the reference is never stale.
-            date: new Date().toISOString().slice(0, 10),
-            rates,
-          }
-        : { message: "not found" },
-    ),
-  );
+  response.end(JSON.stringify(found || { message: "not found" }));
 }).listen(Number(process.env.PORT));
