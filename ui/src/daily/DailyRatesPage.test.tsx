@@ -97,6 +97,26 @@ describe("the rates by day page", () => {
     expect(await codes()).toEqual(["GBP"]);
   });
 
+  it("goes forward a day", async () => {
+    fakeApi({
+      ...RATES,
+      "GET /rates/daily?date=2026-12-19&base=EUR": [200, saved("daily-friday")],
+    });
+    const user = renderApp("/rates?date=2026-12-18");
+    await codes();
+
+    await user.click(await press("Next day"));
+
+    expect(day()).toHaveValue("2026-12-19");
+  });
+
+  it("accepts the base in the address in lower case", async () => {
+    fakeApi(RATES);
+    renderApp("/rates?date=2026-12-18&base=idr");
+
+    expect(await screen.findByRole("columnheader", { name: "Rate for 1 IDR" })).toBeInTheDocument();
+  });
+
   it("does not go past today", async () => {
     const fetch = fakeApi(RATES);
     const user = renderApp("/rates");
