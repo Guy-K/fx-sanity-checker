@@ -9,7 +9,7 @@ import java.util.List;
 
 /** Body of {@code POST /api/v1/quotes/check-batch}. */
 public record CheckQuotesRequest(
-    @Size(min = 1, max = MAX_QUOTES, message = "must hold between 1 and 100 quotes")
+    @Size(min = 1, max = MAX_QUOTES, message = "must hold between {min} and {max} quotes")
         List<@NotNull(message = "must not be null") @Valid CheckQuoteRequest> quotes) {
 
   static final int MAX_QUOTES = 100;

@@ -305,6 +305,36 @@ class QuoteCheckerTest {
         .containsExactly(Finding.Code.SPREAD_TOO_WIDE);
   }
 
+  @ParameterizedTest(name = "bid {0}, ask {1}: {2}")
+  @CsvSource({"0.9976, 1.0024, PASS", "0.9975, 1.0025, PASS", "0.9974999, 1.0025001, WARN"})
+  void check_appliesThePairSpreadLimitOnBothSidesOfItsThreshold(
+      String bid, String ask, Status expected) {
+    QuoteChecker checker =
+        new QuoteChecker(
+            CLOCK,
+            QuoteCheckPolicy.defaults(),
+            Map.of(EURUSD, policy(50, 100, Duration.ofMinutes(5), 4)));
+
+    assertThat(checker.check(quote(bid, ask, NOW), reference("1", TODAY)).status())
+        .isEqualTo(expected);
+  }
+
+  @Test
+  void check_whenThePairLimitIsStricterThanTheDefault_usesThePairLimit() {
+    QuoteChecker checker =
+        new QuoteChecker(
+            CLOCK,
+            QuoteCheckPolicy.defaults(),
+            Map.of(EURUSD, policy(20, 10, Duration.ofMinutes(5), 4)));
+    Quote fiftyBpsHigh = quote("1.0049", "1.0051", NOW);
+
+    assertThat(checker().check(fiftyBpsHigh, reference("1", TODAY)).status())
+        .isEqualTo(Status.PASS);
+    assertThat(checker.check(fiftyBpsHigh, reference("1", TODAY)).findings())
+        .extracting(Finding::code)
+        .containsExactly(Finding.Code.DEVIATION_TOO_LARGE);
+  }
+
   @Test
   void constructor_copiesThePairPolicies() {
     Map<CurrencyPair, QuoteCheckPolicy> pairs = new HashMap<>();

@@ -39,6 +39,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
 import org.slf4j.event.KeyValuePair;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -158,6 +159,18 @@ class BatchQuotesApiTest {
             body(GOOD, quote("EURQQQ", "1", "2")),
             "quotes[1].pair",
             "Unknown currency: QQQ"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"{", "[]", "{\"quotes\":\"EURUSD\"}", "{\"quotes\":[1]}"})
+  void checkBatch_whenTheBodyCannotBeRead_returnsAProblemDetail(String body) throws Exception {
+    send(body)
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.detail").value("The request body could not be read"))
+        .andExpect(jsonPath("$.errors").doesNotExist());
+
+    verifyNoInteractions(rates);
   }
 
   @Test
