@@ -45,7 +45,7 @@ A packaged jar:
 java -jar target/fx-sanity-checker-0.0.1-SNAPSHOT.jar
 ```
 
-The UI needs Node 22.22 or later. With the service running, start the dev server, which passes `/api` through to port 8080:
+The UI needs Node 22.22.2 or later in the 22 line, 24.15 or later in the 24 line, or 26 and above. With the service running, start the dev server, which passes `/api` through to port 8080:
 
 ```bash
 cd ui

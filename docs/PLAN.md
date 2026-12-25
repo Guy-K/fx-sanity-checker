@@ -196,7 +196,7 @@ Added on 25 Dec 2026, after the interview version. The loop in section 4 applies
 
 | Area | Choice | Why |
 |---|---|---|
-| Stack | React 19, TypeScript 7, Vite 8, on Node 22.22 or later (CI uses Node 26) | Widely used, with strong testing tools |
+| Stack | React 19, TypeScript 7, Vite 8, on Node 22.22.2+, 24.15+ or 26+ (CI runs 22.22.2 and 26) | Widely used, with strong testing tools |
 | Location | `ui/` in this repo, packaged into the Spring Boot jar from U4 | One thing to run, one origin, so no CORS |
 | Formatting and lint | Biome, with its accessibility, React and test rules; warnings fail the build | One tool. typescript-eslint 8.77 does not accept TypeScript 7 |
 | Types | `strict`, plus `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes` | Missing rates and null figures must be handled |
