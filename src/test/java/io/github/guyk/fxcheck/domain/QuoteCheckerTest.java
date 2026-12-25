@@ -11,11 +11,13 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Currency;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 class QuoteCheckerTest {
@@ -88,7 +90,7 @@ class QuoteCheckerTest {
     assertThat(result.status()).isEqualTo(Status.PASS);
     assertThat(result.findings()).isEmpty();
     assertThat(result.mid()).isEqualByComparingTo("1.0842");
-    assertThat(result.referenceRate()).isEqualTo(new BigDecimal("1.084200"));
+    assertThat(result.referenceRate()).isEqualTo(new BigDecimal("1.0842"));
     assertThat(result.spreadBps()).isEqualByComparingTo("1.844678103670909");
     assertThat(result.deviationBps()).isEqualByComparingTo("0");
     assertThatThrownBy(() -> result.findings().add(finding(Finding.Code.STALE_QUOTE)))
@@ -162,7 +164,7 @@ class QuoteCheckerTest {
     assertThat(result.spreadBps()).isEqualByComparingTo("2000");
     assertThat(result.deviationBps()).isEqualByComparingTo("1666.666666666667");
     assertThat(result.mid()).isEqualByComparingTo("1.00");
-    assertThat(result.referenceRate()).isEqualTo(new BigDecimal("1.200000"));
+    assertThat(result.referenceRate()).isEqualTo(new BigDecimal("1.20"));
   }
 
   @Test
@@ -194,17 +196,55 @@ class QuoteCheckerTest {
     QuoteCheckResult result = checker().check(quote, usdBase);
 
     assertThat(result.status()).isEqualTo(Status.PASS);
-    assertThat(result.referenceRate()).isEqualTo(new BigDecimal("1.086957"));
-    assertThat(result.deviationBps()).isEqualByComparingTo("0");
+    assertThat(result.referenceRate()).isEqualTo(new BigDecimal("1.086956521739130"));
+    assertThat(result.deviationBps()).isBetween(new BigDecimal("0.0043"), new BigDecimal("0.0045"));
   }
 
   @Test
-  void check_whenTheReferenceRoundsToZero_doesNotPassWithDeviationUnchecked() {
+  void check_whenTheReferenceWouldRoundToZero_stillChecksTheDeviation() {
     ReferenceRates tiny = new ReferenceRates(EUR, TODAY, Map.of(USD, new BigDecimal("0.0000004")));
 
-    assertThatThrownBy(() -> checker().check(quote("1.0999", "1.1001", NOW), tiny))
-        .isInstanceOf(InvalidReferenceRateException.class)
-        .hasMessage("Reference rate for EUR/USD rounds to zero");
+    QuoteCheckResult far = checker().check(quote("1.0999", "1.1001", NOW), tiny);
+    QuoteCheckResult agrees = checker().check(quote("0.0000003999", "0.0000004001", NOW), tiny);
+
+    assertThat(far.status()).isEqualTo(Status.FAIL);
+    assertThat(far.findings())
+        .extracting(Finding::code)
+        .containsExactly(Finding.Code.DEVIATION_TOO_LARGE);
+    assertThat(agrees.status()).isEqualTo(Status.PASS);
+    assertThat(agrees.deviationBps()).isEqualByComparingTo("0");
+  }
+
+  /**
+   * IDR/USD is 0.000054464 with these rates and 0.000054 at scale 6, 86 bps lower. Comparing with
+   * the rounded rate failed a quote 50 bps high and passed one 150 bps low.
+   */
+  @ParameterizedTest(name = "mid {0} bps from the reference: {3}")
+  @CsvSource({
+    "0, 0.00005446, 0.00005447, PASS",
+    "50, 0.00005473, 0.00005474, PASS",
+    "-150, 0.00005364, 0.00005365, FAIL"
+  })
+  void check_whenTheReferenceIsTiny_measuresDeviationFromTheUnroundedRate(
+      int bps, String bid, String ask, Status expected) {
+    ReferenceRates book =
+        new ReferenceRates(
+            EUR,
+            TODAY,
+            Map.of(
+                USD,
+                new BigDecimal("1.0907"),
+                Currency.getInstance("IDR"),
+                new BigDecimal("20026.07")));
+    Quote quote =
+        new Quote(CurrencyPair.parse("IDRUSD"), new BigDecimal(bid), new BigDecimal(ask), NOW);
+
+    QuoteCheckResult result = checker().check(quote, book);
+
+    assertThat(result.status()).isEqualTo(expected);
+    assertThat(result.referenceRate()).isEqualByComparingTo("0.00005446400616796006");
+    assertThat(result.deviationBps())
+        .isBetween(new BigDecimal(Math.abs(bps) - 2), new BigDecimal(Math.abs(bps) + 2));
   }
 
   @Test
@@ -245,6 +285,103 @@ class QuoteCheckerTest {
     assertThat(checker().check(fresh, tenDaysOld).status()).isEqualTo(Status.WARN);
     assertThat(check(fresh, tenDaysOld, policy(20, 100, Duration.ofMinutes(5), 30)).status())
         .isEqualTo(Status.PASS);
+  }
+
+  @Test
+  void check_usesThePairPolicyOnlyForThatPair() {
+    QuoteChecker checker =
+        new QuoteChecker(
+            CLOCK,
+            QuoteCheckPolicy.defaults(),
+            Map.of(EURUSD, policy(2_000, 100, Duration.ofMinutes(5), 4)));
+    Quote eurUsd = quote("0.90", "1.10", NOW);
+    Quote usdEur =
+        new Quote(
+            CurrencyPair.parse("USDEUR"), new BigDecimal("0.90"), new BigDecimal("1.10"), NOW);
+
+    assertThat(checker.check(eurUsd, reference("1", TODAY)).status()).isEqualTo(Status.PASS);
+    assertThat(checker.check(usdEur, reference("1", TODAY)).findings())
+        .extracting(Finding::code)
+        .containsExactly(Finding.Code.SPREAD_TOO_WIDE);
+  }
+
+  @ParameterizedTest(name = "bid {0}, ask {1}: {2}")
+  @CsvSource({"0.9976, 1.0024, PASS", "0.9975, 1.0025, PASS", "0.9974999, 1.0025001, WARN"})
+  void check_appliesThePairSpreadLimitOnBothSidesOfItsThreshold(
+      String bid, String ask, Status expected) {
+    QuoteChecker checker =
+        new QuoteChecker(
+            CLOCK,
+            QuoteCheckPolicy.defaults(),
+            Map.of(EURUSD, policy(50, 100, Duration.ofMinutes(5), 4)));
+
+    assertThat(checker.check(quote(bid, ask, NOW), reference("1", TODAY)).status())
+        .isEqualTo(expected);
+  }
+
+  @Test
+  void check_whenThePairLimitIsStricterThanTheDefault_usesThePairLimit() {
+    QuoteChecker checker =
+        new QuoteChecker(
+            CLOCK,
+            QuoteCheckPolicy.defaults(),
+            Map.of(EURUSD, policy(20, 10, Duration.ofMinutes(5), 4)));
+    Quote fiftyBpsHigh = quote("1.0049", "1.0051", NOW);
+
+    assertThat(checker().check(fiftyBpsHigh, reference("1", TODAY)).status())
+        .isEqualTo(Status.PASS);
+    assertThat(checker.check(fiftyBpsHigh, reference("1", TODAY)).findings())
+        .extracting(Finding::code)
+        .containsExactly(Finding.Code.DEVIATION_TOO_LARGE);
+  }
+
+  @ParameterizedTest(name = "bid {0}, ask {1}: {2}")
+  @CsvSource({"1.0009, 1.0011, PASS", "1.0008, 1.0010, PASS", "1.0009001, 1.0011001, FAIL"})
+  void check_appliesThePairDeviationLimitOnBothSidesOfItsThreshold(
+      String bid, String ask, Status expected) {
+    QuoteChecker checker =
+        new QuoteChecker(
+            CLOCK,
+            QuoteCheckPolicy.defaults(),
+            Map.of(EURUSD, policy(20, 10, Duration.ofMinutes(5), 4)));
+
+    assertThat(checker.check(quote(bid, ask, NOW), reference("1", TODAY)).status())
+        .isEqualTo(expected);
+  }
+
+  @Test
+  void check_appliesThePairAgeLimitsOnBothSidesOfTheirThresholds() {
+    QuoteChecker checker =
+        new QuoteChecker(
+            CLOCK,
+            QuoteCheckPolicy.defaults(),
+            Map.of(EURUSD, policy(20, 100, Duration.ofMinutes(1), 2)));
+    Instant onAge = NOW.minus(Duration.ofMinutes(1));
+    Quote onLimit = quote("1.0841", "1.0843", onAge);
+    Quote pastLimit = quote("1.0841", "1.0843", onAge.minusNanos(1));
+
+    assertThat(checker.check(onLimit, reference("1.0842", TODAY.minusDays(2))).findings())
+        .isEmpty();
+    assertThat(checker.check(pastLimit, reference("1.0842", TODAY.minusDays(2))).findings())
+        .extracting(Finding::code)
+        .containsExactly(Finding.Code.STALE_QUOTE);
+    assertThat(checker.check(onLimit, reference("1.0842", TODAY.minusDays(3))).findings())
+        .extracting(Finding::code)
+        .containsExactly(Finding.Code.STALE_REFERENCE);
+  }
+
+  @Test
+  void constructor_copiesThePairPolicies() {
+    Map<CurrencyPair, QuoteCheckPolicy> pairs = new HashMap<>();
+    QuoteChecker checker = new QuoteChecker(CLOCK, QuoteCheckPolicy.defaults(), pairs);
+
+    pairs.put(EURUSD, policy(5_000, 100, Duration.ofMinutes(5), 4));
+
+    assertThat(checker.check(quote("0.90", "1.10", NOW), reference("1", TODAY)).status())
+        .isEqualTo(Status.WARN);
+    assertThatThrownBy(() -> new QuoteChecker(CLOCK, QuoteCheckPolicy.defaults(), null))
+        .isInstanceOf(NullPointerException.class)
+        .hasMessage("pairPolicies");
   }
 
   @Test

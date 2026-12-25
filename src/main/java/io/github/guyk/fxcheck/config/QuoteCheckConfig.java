@@ -17,7 +17,7 @@ public class QuoteCheckConfig {
 
   @Bean
   QuoteChecker quoteChecker(Clock clock, QuoteCheckPolicyProperties properties) {
-    return new QuoteChecker(clock, properties.toPolicy());
+    return new QuoteChecker(clock, properties.toPolicy(), properties.toPairPolicies());
   }
 
   @Bean
