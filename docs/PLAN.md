@@ -203,9 +203,10 @@ Added on 25 Dec 2026, after the interview version. The loop in section 4 applies
 | Tests | Vitest, Testing Library, jsdom; `fetch` throws unless a test stubs it | No network in tests |
 | Coverage gate | 80% lines, 70% branches, nothing excluded | The JaCoCo limits |
 | Data and routing | TanStack Query (from U2), React Router (from U6), Zod (from U2) | Caching and retries, two pages, checked input and responses |
-| Test strength | Stryker at 70% on the UI's logic (from U2) | The PIT limit |
+| Test strength | Stryker at 70% on the UI's logic, which is every `.ts` file in `ui/src` (from U2) | The PIT limit |
 | Browser tests | Playwright with axe accessibility checks (from U3), with a stand-in for Frankfurter | A real browser, still no outside network |
 | Styling | Plain CSS, light and dark | No extra dependency |
+| Screen sizes | Every function works from 320 px wide up. No sideways scrolling, and every control is at least 44 px each way | Guy asked for this on 25 Dec 2026. The browser tests run each page on a desktop, a phone and a 320 px screen |
 
 Dependencies are added in the step that first uses them, at exact versions.
 
