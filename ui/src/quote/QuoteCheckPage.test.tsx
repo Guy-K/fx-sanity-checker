@@ -233,6 +233,24 @@ describe("a check", () => {
     ]);
   });
 
+  it.each([
+    ["check-crossed", "FAIL", "FAILAsk must be above the bid"],
+    [
+      "check-stale-reference",
+      "WARN",
+      "WARNReference rate is older than the configured maximum age",
+    ],
+  ])("shows the finding in %s", async (name, status, finding) => {
+    fakeApi({ ...RATES, "POST /quotes/check": [200, saved(name)] });
+    const user = renderApp();
+    await fillPrices(user);
+
+    await check(user);
+
+    expect(await screen.findByRole("heading", { name: `Result: ${status}` })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Findings" })).toHaveTextContent(finding);
+  });
+
   it("says which figures a price of zero leaves out", async () => {
     fakeApi({ ...RATES, "POST /quotes/check": [200, saved("check-non-positive")] });
     const user = renderApp();

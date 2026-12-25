@@ -1,0 +1,14 @@
+{
+  "status": "WARN",
+  "findings": [
+    {
+      "code": "STALE_REFERENCE",
+      "severity": "WARN",
+      "message": "Reference rate is older than the configured maximum age"
+    }
+  ],
+  "mid": 1.0695,
+  "referenceRate": 1.0695,
+  "spreadBps": 1.870032725572698,
+  "deviationBps": 0
+}
