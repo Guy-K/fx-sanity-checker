@@ -234,6 +234,8 @@ describe("a check", () => {
 
   it.each([
     ["check-crossed", "FAIL", "FAILAsk must be above the bid"],
+    ["check-non-positive", "FAIL", "FAILBid and ask must both be positive"],
+    ["check-warn", "WARN", "WARNQuote is older than the configured maximum age"],
     [
       "check-stale-reference",
       "WARN",
@@ -374,6 +376,20 @@ describe("a quote that cannot be checked", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("No reference rate for AED");
     expect(within(alert).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("says when the service cannot be reached, and checks again on a retry", async () => {
+    const fetch = fakeApi({ ...RATES, "POST /quotes/check": [200, saved("check-pass")] });
+    const user = renderApp();
+    await fillPrices(user);
+    await screen.findByText(/^1 EUR =/);
+    fetch.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+
+    await check(user);
+    expect(await screen.findByRole("alert")).toHaveTextContent("The service could not be reached");
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByRole("heading", { name: "Result: PASS" })).toBeInTheDocument();
   });
 
   it("keeps the form when rates are unavailable, and checks again on a retry", async () => {

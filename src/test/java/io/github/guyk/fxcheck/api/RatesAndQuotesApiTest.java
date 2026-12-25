@@ -161,6 +161,20 @@ class RatesAndQuotesApiTest {
     verifyNoMoreInteractions(rates);
   }
 
+  @Test
+  void daily_ignoresAUrlSuppliedOnTheRequest() throws Exception {
+    when(rates.on(REFERENCE_DATE, EUR)).thenReturn(eurBook());
+
+    ok(
+        get(DAILY)
+            .param("date", "2026-12-01")
+            .param("base", "EUR")
+            .param("url", "http://169.254.169.254/latest"));
+
+    verify(rates).on(REFERENCE_DATE, EUR);
+    verifyNoMoreInteractions(rates);
+  }
+
   @ParameterizedTest(name = "{0}")
   @ValueSource(strings = {"1999-01-04", "2026-12-02"})
   void daily_acceptsTheFirstDayAndToday(String date) throws Exception {
