@@ -44,12 +44,15 @@ export const quoteCheckResultSchema = z.object({
   deviationBps: z.number().nullable(),
 });
 
+/** The service does not start with a negative limit. */
+const limit = z.int().nonnegative();
+
 export const quoteLimitsSchema = z.object({
   pair: z.string(),
-  maxSpreadBps: z.number(),
-  maxDeviationBps: z.number(),
-  maxQuoteAgeSeconds: z.number(),
-  maxReferenceAgeDays: z.number(),
+  maxSpreadBps: limit,
+  maxDeviationBps: limit,
+  maxQuoteAgeSeconds: limit,
+  maxReferenceAgeDays: limit,
 });
 
 /** The parts of an RFC 9457 problem detail that the UI uses. */

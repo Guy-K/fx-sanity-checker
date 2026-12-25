@@ -127,6 +127,24 @@ it("getQuoteLimits returns the limits of a pair", async () => {
   });
 });
 
+it("getQuoteLimits reports a pair of one currency", async () => {
+  respondWith(400, saved("limits-same-currency"));
+
+  const error = await failure(getQuoteLimits("EUREUR"));
+
+  expect(error.kind).toBe("rejected");
+  expect(error.fieldErrors).toEqual([
+    { field: "pair", message: "Currencies in a pair must differ" },
+  ]);
+});
+
+it.each([-1, 0.5])("getQuoteLimits does not accept a limit of %d", async (maxSpreadBps) => {
+  const limits = { ...JSON.parse(saved("limits-eurusd")), maxSpreadBps };
+  respondWith(200, JSON.stringify(limits));
+
+  expect((await failure(getQuoteLimits("EURUSD"))).kind).toBe("unexpected");
+});
+
 describe("getCrossRate", () => {
   it("returns the rate and its date", async () => {
     const fetch = respondWith(200, saved("cross-gbp-jpy"));
