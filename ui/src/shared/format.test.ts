@@ -39,4 +39,8 @@ describe("currencyName", () => {
   it("names a currency that is no longer in use", () => {
     expect(currencyName("CYP")).toBe("Cypriot Pound");
   });
+
+  it("gives the code when there is no name", () => {
+    expect(currencyName("QQQ")).toBe("QQQ");
+  });
 });
