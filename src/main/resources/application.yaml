@@ -12,11 +12,6 @@ spring:
       include-path: never
       include-stacktrace: never
 
-logging:
-  structured:
-    format:
-      console: ecs
-
 management:
   endpoint:
     health:

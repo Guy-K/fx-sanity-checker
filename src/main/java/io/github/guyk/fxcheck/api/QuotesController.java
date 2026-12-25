@@ -63,14 +63,26 @@ public final class QuotesController {
         CurrencyPair.parse(request.pair()), request.bid(), request.ask(), request.timestamp());
   }
 
-  /** The pair is the parsed one and the prices are left out, so no request text is logged. */
+  /**
+   * The values are in the message for the plain console format, which leaves key-value pairs out,
+   * and are key-value pairs for the structured formats. The pair is the parsed one and the prices
+   * are left out, so no request text is logged.
+   */
   private static void log(CurrencyPair pair, QuoteCheckResult result) {
+    String code = pair.base().getCurrencyCode() + pair.quote().getCurrencyCode();
+    List<Finding.Code> findings = result.findings().stream().map(Finding::code).toList();
     LOG.atInfo()
-        .addKeyValue("pair", pair.base().getCurrencyCode() + pair.quote().getCurrencyCode())
+        .addKeyValue("pair", code)
         .addKeyValue("status", result.status())
-        .addKeyValue("findings", result.findings().stream().map(Finding::code).toList())
+        .addKeyValue("findings", findings)
         .addKeyValue("spreadBps", result.spreadBps())
         .addKeyValue("deviationBps", result.deviationBps())
-        .log("Quote checked");
+        .log(
+            "Quote checked: pair={} status={} findings={} spreadBps={} deviationBps={}",
+            code,
+            result.status(),
+            findings,
+            result.spreadBps(),
+            result.deviationBps());
   }
 }

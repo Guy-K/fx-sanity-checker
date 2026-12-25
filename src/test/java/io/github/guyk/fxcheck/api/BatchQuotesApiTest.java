@@ -194,7 +194,7 @@ class BatchQuotesApiTest {
     assertThat(logged.list)
         .allSatisfy(event -> {
           assertThat(event.getLevel()).isEqualTo(Level.INFO);
-          assertThat(event.getFormattedMessage()).isEqualTo("Quote checked");
+          assertThat(event.getFormattedMessage()).startsWith("Quote checked: pair=EURUSD status=");
           assertThat(fields(event))
               .containsOnlyKeys("pair", "status", "findings", "spreadBps", "deviationBps")
               .containsEntry("pair", "EURUSD");
@@ -208,6 +208,11 @@ class BatchQuotesApiTest {
             List.of(Finding.Code.SPREAD_TOO_WIDE),
             List.of(Finding.Code.NON_POSITIVE_PRICE),
             List.of());
+    assertThat(logged.list.get(0).getFormattedMessage())
+        .contains("status=WARN findings=[SPREAD_TOO_WIDE] spreadBps=90.9")
+        .contains("deviationBps=0");
+    assertThat(logged.list.get(1).getFormattedMessage())
+        .endsWith("status=FAIL findings=[NON_POSITIVE_PRICE] spreadBps=null deviationBps=null");
     assertThat((BigDecimal) fields(logged.list.get(0)).get("spreadBps"))
         .isEqualByComparingTo("90.90909090909091");
     assertThat(fields(logged.list.get(1)).get("spreadBps")).isNull();

@@ -40,7 +40,11 @@ fxcheck:
 
 The entry covers USD/TRY only, not TRY/USD. An unknown currency, a negative limit, or the same pair twice stops the service at startup.
 
-Each result is logged at INFO as `Quote checked` with `pair`, `status`, `findings`, `spreadBps` and `deviationBps`. The prices and the request body are not logged. The console log is JSON in ECS format, set by `logging.structured.format.console`; remove that property to get plain text, which leaves out those fields.
+Each result is logged at INFO as one line with `pair`, `status`, `findings`, `spreadBps` and `deviationBps`. The prices and the request body are not logged. The console log is plain text. To get JSON in ECS format, with those values as separate fields, set `logging.structured.format.console`:
+
+```bash
+LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs ./mvnw spring-boot:run
+```
 
 `analysis/fx_anomalies.py` reads one pair's Frankfurter history and prints the published days whose daily log return has an absolute sample z-score above a threshold. The default is 3. The return is the natural log of the rate divided by the previous published rate, so a Monday uses Friday and includes the weekend. The z-score uses the sample mean and sample standard deviation of those returns, and the day itself is inside that sample. A day is printed only when the absolute z-score is greater than the threshold.
 
