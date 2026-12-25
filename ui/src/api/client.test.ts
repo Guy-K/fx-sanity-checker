@@ -349,6 +349,9 @@ describe("a call that gets no response", () => {
 
     await expect(getLatestRates("EUR", AbortSignal.abort(reason))).rejects.toBe(reason);
     await expect(getCrossRate("GBP", "JPY", AbortSignal.abort(reason))).rejects.toBe(reason);
+    await expect(getDailyRates("2026-12-18", "EUR", AbortSignal.abort(reason))).rejects.toBe(
+      reason,
+    );
   });
 
   it("stops a call that is already under way when the caller cancels", async () => {
