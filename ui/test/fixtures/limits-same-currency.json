@@ -1,0 +1,8 @@
+{
+  "detail": "The request is not valid",
+  "instance": "/api/v1/quotes/limits",
+  "status": 400,
+  "title": "Bad Request",
+  "type": "about:blank",
+  "errors": [{ "field": "pair", "message": "Currencies in a pair must differ" }]
+}

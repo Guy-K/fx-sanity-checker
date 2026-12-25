@@ -11,6 +11,7 @@ The service loads the latest ECB reference rates from the [Frankfurter API](http
 - `GET /api/v1/rates/latest?base=EUR` returns the latest book for an ISO 4217 base. `base` is case-insensitive.
 - `GET /api/v1/rates/daily?date=2026-12-20&base=EUR` returns the book that applied on a day, from 4 January 1999 to today (UTC). On a weekend or holiday that is the last one before it: `requestedDate` is the day asked for and `date` is the day it was published. Currencies that have since been replaced are included. The 100 days used last are kept for 15 minutes.
 - `GET /api/v1/rates/cross?from=GBP&to=JPY` returns one cross rate through EUR, at scale 6, half-even. `from` and `to` must be different known currencies.
+- `GET /api/v1/quotes/limits?pair=EURUSD` returns the limits a quote for that pair is checked against, including any that are set for that pair alone.
 - `POST /api/v1/quotes/check-batch` checks 1 to 100 quotes against one book and returns one result per quote, in order.
 - `POST /api/v1/quotes/check` checks one bid/ask quote and returns `PASS`, `WARN` or `FAIL`. The status is the worst finding. A quote exactly on a limit passes; a rule fires only when the figure is greater than the limit.
 
@@ -47,7 +48,7 @@ Each result is logged at INFO as one line with `pair`, `status`, `findings`, `sp
 LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs ./mvnw spring-boot:run
 ```
 
-The UI has two pages. `/` checks a quote, and shows the reference rate for the pair and the latest rates. `/rates` shows all rates for a day, with a search and a CSV download; the day and base are in the address, as in `/rates?date=2026-12-18&base=GBP`. Both work on a phone.
+The UI has two pages. `/` checks a quote, and shows each figure against its limit, the reference rate for the pair and the latest rates. `/rates` shows all rates for a day, with a search and a CSV download; the day and base are in the address, as in `/rates?date=2026-12-18&base=GBP`. Both work on a phone.
 
 `analysis/fx_anomalies.py` reads one pair's Frankfurter history and prints the published days whose daily log return has an absolute sample z-score above a threshold. The default is 3. The return is the natural log of the rate divided by the previous published rate, so a Monday uses Friday and includes the weekend. The z-score uses the sample mean and sample standard deviation of those returns, and the day itself is inside that sample. A day is printed only when the absolute z-score is greater than the threshold.
 
@@ -206,7 +207,7 @@ curl -s http://localhost:8080/actuator/health
 - Cursor's agent worked from [`AGENTS.md`](AGENTS.md), project rules in `.cursor/rules/` and a milestone plan in [`docs/PLAN.md`](docs/PLAN.md), writing tests first.
 - M1 to M4 and M6 were built first, and M7 finished this README and the AI log: the build gates, the domain rules, the Frankfurter client, this API, and the daily-move script. M5 (batch checks, per-pair policy, structured logging) was added later, with Claude Code.
 - Every pull request had CI, and those for M1 to M4, M6 and M7 had CodeRabbit. M5 did not. M4, M5 and M6 also went through the three Cursor reviewer rules (security, tests, quality); time was short, so M1 to M3 did not. I reviewed and merged each pull request, except M4, which the agent merged by mistake.
-- The UI is being built by Claude Code, working from section 9 of the plan and the same rules. The pull request for step U1 had CI, but it was merged before the reviewer rules or CodeRabbit had been run on it. Claude Code has since applied the three rules to U1 and to each later step. That was not a run in Cursor.
+- The UI is being built by Claude Code, working from section 9 of the plan and the same rules. The pull request for step U1 had CI, but it was merged before the reviewer rules or CodeRabbit had been run on it. Claude Code has since applied the three rules to U1 and to each later step. Cursor reviewed U2 to U7 as well, and its findings were fixed.
 - What the agent did, and the columns still to fill in: [`docs/AI-LOG.md`](docs/AI-LOG.md).
 
 ## Limitations

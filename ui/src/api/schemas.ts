@@ -44,6 +44,17 @@ export const quoteCheckResultSchema = z.object({
   deviationBps: z.number().nullable(),
 });
 
+/** The service does not start with a negative limit. */
+const limit = z.int().nonnegative();
+
+export const quoteLimitsSchema = z.object({
+  pair: z.string(),
+  maxSpreadBps: limit,
+  maxDeviationBps: limit,
+  maxQuoteAgeSeconds: limit,
+  maxReferenceAgeDays: limit,
+});
+
 /** The parts of an RFC 9457 problem detail that the UI uses. */
 export const problemSchema = z.object({
   detail: z.string(),
@@ -54,4 +65,5 @@ export type LatestRates = z.infer<typeof latestRatesSchema>;
 export type DailyRates = z.infer<typeof dailyRatesSchema>;
 export type CrossRate = z.infer<typeof crossRateSchema>;
 export type QuoteCheckResult = z.infer<typeof quoteCheckResultSchema>;
+export type QuoteLimits = z.infer<typeof quoteLimitsSchema>;
 export type FieldError = z.infer<typeof problemSchema>["errors"][number];

@@ -29,7 +29,7 @@ export default defineConfig({
       url: `${FRANKFURTER}/v1/latest`,
     },
     {
-      command: `java -jar ../target/fx-sanity-checker-0.0.1-SNAPSHOT.jar --server.port=18080 --fxcheck.frankfurter.base-url=${FRANKFURTER}/v1`,
+      command: `java -jar ../target/fx-sanity-checker-0.0.1-SNAPSHOT.jar --server.port=18080 --fxcheck.frankfurter.base-url=${FRANKFURTER}/v1 --fxcheck.policy.pairs.GBPUSD.max-spread-bps=50`,
       url: `${SERVICE}/actuator/health`,
     },
   ],

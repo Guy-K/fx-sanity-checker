@@ -1,0 +1,7 @@
+{
+  "pair": "EURUSD",
+  "maxSpreadBps": 20,
+  "maxDeviationBps": 100,
+  "maxQuoteAgeSeconds": 300,
+  "maxReferenceAgeDays": 4
+}

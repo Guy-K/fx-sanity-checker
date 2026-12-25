@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -38,6 +39,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
@@ -98,6 +100,36 @@ class BatchQuotesApiTest {
   @AfterEach
   void tearDown() {
     logger.detachAppender(logged);
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @CsvSource({"EURUSD, EURUSD, 20", "gbp/usd, GBPUSD, 200", "USDGBP, USDGBP, 20"})
+  void limits_areThoseOfThePair(String asked, String pair, int maxSpreadBps) throws Exception {
+    mvc.perform(get("/api/v1/quotes/limits").param("pair", asked))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(5))
+        .andExpect(jsonPath("$.pair").value(pair))
+        .andExpect(jsonPath("$.maxSpreadBps").value(maxSpreadBps))
+        .andExpect(jsonPath("$.maxDeviationBps").value(100))
+        .andExpect(jsonPath("$.maxQuoteAgeSeconds").value(300))
+        .andExpect(jsonPath("$.maxReferenceAgeDays").value(4));
+    verifyNoInteractions(rates);
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @CsvSource({
+    "EURXYZ, Unknown currency: XYZ",
+    "EUREUR, Currencies in a pair must differ",
+    "EUR, Currency pair must look like EURUSD or EUR/USD",
+    "' ', must not be blank"
+  })
+  void limits_whenThePairIsInvalid_saysWhy(String pair, String message) throws Exception {
+    mvc.perform(get("/api/v1/quotes/limits").param("pair", pair))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.errors.length()").value(1))
+        .andExpect(jsonPath("$.errors[0].field").value("pair"))
+        .andExpect(jsonPath("$.errors[0].message").value(message));
   }
 
   @Test

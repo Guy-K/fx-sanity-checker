@@ -303,6 +303,35 @@ fieldset {
   overflow-wrap: anywhere;
 }
 
+.figures dd {
+  text-align: right;
+}
+
+.limit-use {
+  display: block;
+}
+
+.limit-bar {
+  background: var(--line);
+  border-radius: 0.25rem;
+  display: block;
+  height: 0.375rem;
+  margin: 0.25rem 0 0 auto;
+  max-width: 100%;
+  overflow: hidden;
+  width: 10rem;
+}
+
+.limit-bar span {
+  background: var(--accent);
+  display: block;
+  height: 100%;
+}
+
+.limit-bar.over span {
+  background: var(--fail);
+}
+
 .quote-check > section {
   grid-column: 1 / -1;
 }

@@ -116,3 +116,15 @@ test("the browser asks whether the page has changed", async ({ page }) => {
 
   expect(response.headers()["cache-control"]).toBe("no-cache");
 });
+
+test("each figure is shown against the limit of its pair", async ({ page }) => {
+  await checkPrices(page, "1.0690", "1.0700");
+  await expect(page.getByText("46% of the limit of 20")).toBeVisible();
+
+  // The service is started with a limit of its own for this pair.
+  await page.getByLabel("Base currency").selectOption("GBP");
+  await checkPrices(page, "1.2750", "1.2800");
+  await expect(page.getByText("78% of the limit of 50")).toBeVisible();
+  await expect(page.getByText("Limits on age: 5 minutes for the quote")).toBeVisible();
+  await expectUsablePage(page);
+});

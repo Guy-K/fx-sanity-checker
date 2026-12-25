@@ -1,7 +1,14 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { respondWith, saved } from "../../test/respond";
-import { ApiError, checkQuote, getCrossRate, getDailyRates, getLatestRates } from "./client";
+import {
+  ApiError,
+  checkQuote,
+  getCrossRate,
+  getDailyRates,
+  getLatestRates,
+  getQuoteLimits,
+} from "./client";
 
 const QUOTE = {
   pair: "EURUSD",
@@ -103,6 +110,39 @@ describe("getDailyRates", () => {
       { field: "base", message: "must be an ISO 4217 currency code" },
     ]);
   });
+});
+
+it("getQuoteLimits returns the limits of a pair", async () => {
+  const fetch = respondWith(200, saved("limits-eurusd"));
+
+  const limits = await getQuoteLimits("EURUSD");
+
+  expect(fetch.mock.calls[0]?.[0]).toBe("/api/v1/quotes/limits?pair=EURUSD");
+  expect(limits).toEqual({
+    pair: "EURUSD",
+    maxSpreadBps: 20,
+    maxDeviationBps: 100,
+    maxQuoteAgeSeconds: 300,
+    maxReferenceAgeDays: 4,
+  });
+});
+
+it("getQuoteLimits reports a pair of one currency", async () => {
+  respondWith(400, saved("limits-same-currency"));
+
+  const error = await failure(getQuoteLimits("EUREUR"));
+
+  expect(error.kind).toBe("rejected");
+  expect(error.fieldErrors).toEqual([
+    { field: "pair", message: "Currencies in a pair must differ" },
+  ]);
+});
+
+it.each([-1, 0.5])("getQuoteLimits does not accept a limit of %d", async (maxSpreadBps) => {
+  const limits = { ...JSON.parse(saved("limits-eurusd")), maxSpreadBps };
+  respondWith(200, JSON.stringify(limits));
+
+  expect((await failure(getQuoteLimits("EURUSD"))).kind).toBe("unexpected");
 });
 
 it("names its errors, so that they can be told apart in a log", () => {
@@ -349,6 +389,7 @@ describe("a call that gets no response", () => {
 
     await expect(getLatestRates("EUR", AbortSignal.abort(reason))).rejects.toBe(reason);
     await expect(getCrossRate("GBP", "JPY", AbortSignal.abort(reason))).rejects.toBe(reason);
+    await expect(getQuoteLimits("EURUSD", AbortSignal.abort(reason))).rejects.toBe(reason);
     await expect(getDailyRates("2026-12-18", "EUR", AbortSignal.abort(reason))).rejects.toBe(
       reason,
     );

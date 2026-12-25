@@ -9,7 +9,9 @@ import {
   latestRatesSchema,
   problemSchema,
   type QuoteCheckResult,
+  type QuoteLimits,
   quoteCheckResultSchema,
+  quoteLimitsSchema,
 } from "./schemas";
 
 /** Longer than the service's own limits for Frankfurter: 2 s to connect and 5 s to read. */
@@ -64,6 +66,11 @@ export function getDailyRates(
 
 export function getCrossRate(from: string, to: string, signal?: AbortSignal): Promise<CrossRate> {
   return call(`/rates/cross?${new URLSearchParams({ from, to })}`, crossRateSchema, { signal });
+}
+
+/** The limits that the service checks a pair against. */
+export function getQuoteLimits(pair: string, signal?: AbortSignal): Promise<QuoteLimits> {
+  return call(`/quotes/limits?${new URLSearchParams({ pair })}`, quoteLimitsSchema, { signal });
 }
 
 export function checkQuote(quote: QuoteToCheck): Promise<QuoteCheckResult> {
