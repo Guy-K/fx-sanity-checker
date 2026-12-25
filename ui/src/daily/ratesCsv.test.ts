@@ -15,6 +15,12 @@ it("has a row for each currency, by code, with the date of publication", () => {
   );
 });
 
+it("puts the currencies in order", () => {
+  const { text } = ratesCsv({ ...DAY, rates: { GBP: 0.8, USD: 1.07, AUD: 1.6, CHF: 0.9 } });
+
+  expect(text.match(/(?<=EUR,)[A-Z]{3}/g)).toEqual(["AUD", "CHF", "GBP", "USD"]);
+});
+
 it.each([
   [0.000042475, "0.000042475"],
   [4.2e-7, "0.00000042"],

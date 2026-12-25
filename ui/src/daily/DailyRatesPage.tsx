@@ -23,7 +23,7 @@ export function DailyRatesPage() {
   const [arrangement, setArrangement] = useState(DEFAULT_ARRANGEMENT);
   const today = todayUtc(new Date());
   const day = params.get("date") ?? today;
-  const baseInAddress = params.get("base") ?? "";
+  const baseInAddress = (params.get("base") ?? "").toUpperCase();
   const base = CURRENCY_CODE.test(baseInAddress) ? baseInAddress : DEFAULT_BASE;
   const problem = dayProblem(day, today);
 
