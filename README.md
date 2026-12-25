@@ -163,13 +163,14 @@ curl -s http://localhost:8080/actuator/health
 | Code scanning | GitHub CodeQL, default setup, as described in `docs/PLAN.md`. This repo has no CodeQL workflow file. | Repository code scanning, when that setting is enabled. There is no local command. |
 | Dependencies | Dependabot opens weekly updates for Maven, GitHub Actions, npm under `/ui`, and pip under `/analysis`. Dependency review (`.github/workflows/dependency-review.yml`) fails a pull request on a high-severity alert. | Open a pull request. |
 | Python | ruff (E, F, I, UP, B) and pytest. The `python` CI job installs them when `analysis/` exists and runs the three commands. Tests read a saved fixture and do not call the network. | `ruff check analysis`, `ruff format --check analysis`, and `pytest analysis`. |
-| UI | Biome, `tsc`, Vitest with coverage at 80% of lines and 70% of branches, and the Vite build. The `ui` CI job runs them. Tests do not call the network. | In `ui/`: `npm ci`, then `npm run verify`. Fix formatting with `npm run format`. The pre-commit hook runs `npm run lint` when a commit touches `ui/`. |
+| UI | Biome, `tsc`, Vitest with coverage at 80% of lines and 70% of branches, and the Vite build. Stryker runs separately on `ui/src/api`, mutation score at least 70%. The `ui` CI job runs them all. Tests replay responses saved from the service in `ui/test/fixtures/` and do not call the network. | In `ui/`: `npm ci`, then `npm run verify` and `npm run mutation`. Fix formatting with `npm run format`. The pre-commit hook runs `npm run lint` when a commit touches `ui/`. |
 
 ## How it was built
 
 - Cursor's agent worked from [`AGENTS.md`](AGENTS.md), project rules in `.cursor/rules/` and a milestone plan in [`docs/PLAN.md`](docs/PLAN.md), writing tests first.
 - M1 to M4 and M6 are in the tree, and M7 finished this README and the AI log: the build gates, the domain rules, the Frankfurter client, this API, and the daily-move script. M5 (batch checks, per-pair policy, structured logging) was skipped.
-- Every pull request had CodeRabbit and CI. M4 and M6 also went through the three Cursor reviewer rules (security, tests, quality); time was short, so M1 to M3 did not. I reviewed and merged each pull request, except M4, which the agent merged by mistake.
+- Every pull request for M1 to M7 had CodeRabbit and CI. M4 and M6 also went through the three Cursor reviewer rules (security, tests, quality); time was short, so M1 to M3 did not. I reviewed and merged each pull request, except M4, which the agent merged by mistake.
+- The UI is being built by Claude Code, working from section 9 of the plan and the same rules. The pull request for step U1 had CI, but it was merged before the reviewer rules or CodeRabbit had been run on it. Claude Code has since applied the three rules to U1 and U2.
 - What the agent did, and the columns still to fill in: [`docs/AI-LOG.md`](docs/AI-LOG.md).
 
 ## Limitations

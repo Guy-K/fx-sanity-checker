@@ -213,7 +213,7 @@ Dependencies are added in the step that first uses them, at exact versions.
 |---|---|---|
 | U1 | Tooling: an empty app with every check above that applies to it, a CI job and Dependabot | `npm run verify` passes locally and in CI, and a deliberate formatting, lint, type or coverage fault makes it fail |
 | U2 | API layer: typed calls to the three endpoints | Every success and error body the API can return is tested against saved responses |
-| U3 | Quote check: form, result with all findings, and the reference rate for the pair | Each finding, field error and the 502 case is shown and tested |
+| U3 | Quote check: form, result with all findings, and the reference rate for the pair | Each finding, field error and the 502 case is shown and tested; a price that is not a number, or has more than 15 significant digits, is stopped in the form |
 | U4 | Latest rates table; the UI is packaged into the jar | Phase 1 passes end to end against the packaged app |
 | U5 | Back end: rates for a date and base, for example `GET /api/v1/rates/daily?date=2026-12-18&base=EUR` | `./mvnw -B verify` and PIT pass; dates before 4 Jan 1999 and in the future are 400 |
 | U6 | Rates-by-day page, with the CSV download | Phase 2 passes end to end |

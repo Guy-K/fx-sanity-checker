@@ -87,3 +87,6 @@ jobs:
 
       - name: Lint, types, tests, coverage and build
         run: npm run verify
+
+      - name: Mutation testing (API layer)
+        run: npm run mutation
