@@ -1,7 +1,16 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "files": {
-    "includes": ["**", "!dist", "!coverage", "!reports", "!.stryker-tmp", "!package-lock.json"]
+    "includes": [
+      "**",
+      "!dist",
+      "!coverage",
+      "!reports",
+      "!playwright-report",
+      "!test-results",
+      "!.stryker-tmp",
+      "!package-lock.json"
+    ]
   },
   "formatter": {
     "indentStyle": "space",

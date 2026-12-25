@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
+import { QueryClient, queryOptions } from "@tanstack/react-query";
 import { ApiError, getCrossRate, getLatestRates } from "./client";
 
 /** Rates change once a working day, and the service keeps its own copy for 15 minutes. */
@@ -20,11 +20,20 @@ export function crossRateQuery(from: string, to: string) {
   });
 }
 
-/** Retries once, and only a failure that may have passed by then. For the QueryClient's `retry`. */
+/** Retries once, and only a failure that may have passed by then. */
 export function shouldRetry(failureCount: number, error: Error): boolean {
   return (
     failureCount < 1 &&
     error instanceof ApiError &&
     (error.kind === "unavailable" || error.kind === "unreachable")
   );
+}
+
+/** `retryDelay` is for tests. Without it, TanStack Query waits a second before the retry. */
+export function createQueryClient({ retryDelay }: { retryDelay?: number } = {}): QueryClient {
+  return new QueryClient({
+    defaultOptions: {
+      queries: { retry: shouldRetry, ...(retryDelay === undefined ? {} : { retryDelay }) },
+    },
+  });
 }
