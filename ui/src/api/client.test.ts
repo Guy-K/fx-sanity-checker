@@ -190,6 +190,15 @@ describe("checkQuote", () => {
     expect(result.spreadBps).toBeCloseTo(-1.87, 2);
   });
 
+  it("returns the finding for an old reference rate", async () => {
+    respondWith(200, saved("check-stale-reference"));
+
+    const result = await checkQuote(QUOTE);
+
+    expect(result.status).toBe("WARN");
+    expect(result.findings.map((finding) => finding.code)).toEqual(["STALE_REFERENCE"]);
+  });
+
   it.each([
     "NON_POSITIVE_PRICE",
     "CROSSED_OR_LOCKED",
