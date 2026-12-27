@@ -96,6 +96,7 @@ describe("the rates by day page", () => {
     expect(await codes()).toEqual(["GBP"]);
     await user.click(await press("Next day"));
     await waitFor(() => expect(day()).toHaveValue("2026-12-18"));
+    await screen.findByRole("option", { name: /^IDR/ });
     await user.selectOptions(screen.getByLabelText("Rates for 1 unit of"), "IDR");
 
     expect(window.location.search).toBe("?date=2026-12-18&base=IDR");
