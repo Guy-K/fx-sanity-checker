@@ -222,6 +222,13 @@ nav a[aria-current="page"] {
   font-weight: 600;
 }
 
+.link {
+  align-items: center;
+  color: var(--accent);
+  display: inline-flex;
+  min-height: var(--tap);
+}
+
 .day,
 .steps {
   align-items: start;
