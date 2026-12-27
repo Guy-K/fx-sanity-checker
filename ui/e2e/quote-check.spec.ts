@@ -20,7 +20,7 @@ test("a good quote passes, and the result is brought into view", async ({ page }
   await checkPrices(page, "1.0694", "1.0696");
 
   await expect(page.getByRole("heading", { name: "PASS" })).toBeInViewport();
-  await expect(page.getByText("1.87 basis points")).toBeVisible();
+  await expect(page.getByText("1.87 basis points")).toBeInViewport();
   await expectUsablePage(page);
 });
 

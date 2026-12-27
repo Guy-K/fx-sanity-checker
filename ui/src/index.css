@@ -93,6 +93,24 @@ button {
   cursor: pointer;
 }
 
+@media (hover: hover) {
+  button:not([aria-disabled="true"]):hover {
+    border-color: var(--accent);
+  }
+
+  button.primary:not([aria-disabled="true"]):hover {
+    background: color-mix(in srgb, var(--accent), var(--text) 15%);
+  }
+
+  button:not(.primary, [aria-disabled="true"]):active {
+    background: var(--page);
+  }
+
+  nav a:hover {
+    border-color: var(--control);
+  }
+}
+
 button.primary {
   background: var(--accent);
   border-color: var(--accent);
@@ -100,12 +118,20 @@ button.primary {
   font-weight: 600;
 }
 
+button.primary:not([aria-disabled="true"]):active {
+  background: color-mix(in srgb, var(--accent), var(--text) 30%);
+}
+
 button[aria-disabled="true"] {
+  background: var(--page);
+  border-color: var(--line);
   color: var(--muted);
   cursor: not-allowed;
 }
 
 button.primary[aria-disabled="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
   color: var(--on-accent);
   cursor: progress;
 }
@@ -127,6 +153,47 @@ button.primary[aria-disabled="true"] {
   display: grid;
   gap: 0.75rem;
   padding: 1rem;
+}
+
+.result {
+  border-top-width: 4px;
+  /* Room for the limits, which arrive just after the result has scrolled into view. */
+  scroll-margin: 1rem 0 8rem;
+}
+
+.result-pass {
+  border-top-color: var(--pass);
+}
+
+.result-warn {
+  border-top-color: var(--warn);
+}
+
+.result-fail {
+  border-top-color: var(--fail);
+}
+
+.loading {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.skeleton {
+  background: repeating-linear-gradient(var(--line) 0 1rem, transparent 1rem 2.5rem);
+  border-radius: 0.25rem;
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton {
+    animation: pulse 1.5s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes pulse {
+  to {
+    opacity: 0.3;
+  }
 }
 
 nav {
@@ -349,7 +416,11 @@ fieldset {
 }
 
 .rates thead th {
+  background: var(--card);
   border-top: 0;
+  box-shadow: 0 1px var(--line);
+  position: sticky;
+  top: 0;
 }
 
 .rates thead button {

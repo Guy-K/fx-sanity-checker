@@ -77,6 +77,20 @@ describe("the currencies", () => {
   });
 });
 
+describe("the prices", () => {
+  it("say which currency they are in, also after a swap", async () => {
+    fakeApi({ ...RATES, "GET /rates/cross?from=USD&to=EUR": [502, ""] });
+    const user = renderApp();
+
+    expect(await screen.findByRole("group", { name: "Prices in USD for 1 EUR" })).toContainElement(
+      screen.getByLabelText("Bid"),
+    );
+    await user.click(screen.getByRole("button", { name: "Swap currencies" }));
+
+    expect(screen.getByRole("group", { name: "Prices in EUR for 1 USD" })).toBeInTheDocument();
+  });
+});
+
 describe("the reference rate", () => {
   it("shows the rate and its date for the pair", async () => {
     fakeApi(RATES);

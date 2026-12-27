@@ -6,6 +6,7 @@ import { CurrencySelect } from "../shared/CurrencySelect";
 import { ErrorNotice } from "../shared/ErrorNotice";
 import { Field } from "../shared/Field";
 import { formatDate } from "../shared/format";
+import { Loading } from "../shared/Loading";
 import { RatesTable } from "../shared/RatesTable";
 import type { Pair } from "./pair";
 
@@ -70,5 +71,5 @@ function Rates({ base, onUse, arrangement, onArrange }: RatesProps) {
   if (error) {
     return <ErrorNotice error={error} onRetry={() => void refetch()} />;
   }
-  return <p>Loading the rates…</p>;
+  return <Loading label="Loading the rates…" lines={12} />;
 }

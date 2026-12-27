@@ -13,9 +13,15 @@ export function CurrencySelect({ control, currencies, value, onChange }: Currenc
     <select {...control} value={value} onChange={(event) => onChange(event.target.value)}>
       {currencies.map((code) => (
         <option key={code} value={code}>
-          {code} – {currencyName(code)}
+          {optionText(code)}
         </option>
       ))}
     </select>
   );
+}
+
+/** A code from the address may have no name. */
+function optionText(code: string): string {
+  const name = currencyName(code);
+  return name === code ? code : `${code} – ${name}`;
 }

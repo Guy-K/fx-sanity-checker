@@ -18,15 +18,24 @@ interface CheckResultProps {
   result: QuoteCheckResult;
 }
 
-/** Takes the focus when it appears, so a phone scrolls to it and a screen reader reads it. */
+/** Takes the focus when it appears, so a screen reader reads it, and scrolls into view on a phone. */
 export function CheckResult({ quote, result }: CheckResultProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   const limits = useQuery(quoteLimitsQuery(quote.pair));
   const found = new Set(result.findings.map(({ code }) => code));
-  useEffect(() => heading.current?.focus(), []);
+  const card = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // The browser would scroll only as far as the heading, and hide the reasons below it.
+    heading.current?.focus({ preventScroll: true });
+    card.current?.scrollIntoView({ block: "nearest" });
+  }, []);
 
   return (
-    <section className="card" aria-labelledby="result-heading">
+    <section
+      className={`card result result-${result.status.toLowerCase()}`}
+      aria-labelledby="result-heading"
+      ref={card}
+    >
       <h2 id="result-heading" ref={heading} tabIndex={-1}>
         Result: <StatusBadge status={result.status} />
       </h2>

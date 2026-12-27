@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ApiError, checkQuote } from "../api/client";
 import { latestRatesQuery } from "../api/queries";
 import { ErrorNotice } from "../shared/ErrorNotice";
+import { Loading } from "../shared/Loading";
 import { CheckResult } from "./CheckResult";
 import { LatestRates } from "./LatestRates";
 import type { Pair } from "./pair";
@@ -15,6 +16,15 @@ const CHECK_BASE = "EUR";
 const FORM_ID = "quote-form";
 
 export function QuoteCheckPage() {
+  return (
+    <>
+      <title>FX Rate Sanity Checker</title>
+      <QuoteCheckLoader />
+    </>
+  );
+}
+
+function QuoteCheckLoader() {
   const { data, error, refetch } = useQuery(latestRatesQuery(CHECK_BASE));
   if (data) {
     return <QuoteCheck currencies={[CHECK_BASE, ...Object.keys(data.rates)].sort()} />;
@@ -22,7 +32,7 @@ export function QuoteCheckPage() {
   if (error) {
     return <ErrorNotice error={error} onRetry={() => void refetch()} />;
   }
-  return <p>Loading currencies…</p>;
+  return <Loading label="Loading currencies…" lines={10} />;
 }
 
 function QuoteCheck({ currencies }: { currencies: readonly string[] }) {
@@ -31,7 +41,6 @@ function QuoteCheck({ currencies }: { currencies: readonly string[] }) {
 
   return (
     <div className="quote-check">
-      <title>FX Rate Sanity Checker</title>
       <QuoteForm
         id={FORM_ID}
         currencies={currencies}

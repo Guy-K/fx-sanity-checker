@@ -20,6 +20,14 @@ describe("App", () => {
     ).toBeInTheDocument();
   });
 
+  it("names the page in the title while it loads", async () => {
+    document.title = "Rates by day";
+    renderApp();
+
+    expect(document.title).toBe("FX Rate Sanity Checker");
+    await screen.findByLabelText("Bid");
+  });
+
   it("says that the rates are daily and not live prices", async () => {
     renderApp();
 

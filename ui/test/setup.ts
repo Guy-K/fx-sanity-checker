@@ -2,6 +2,11 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach, beforeEach, vi } from "vitest";
 
+// jsdom has no layout, so it leaves this out. Some tests run without jsdom.
+if (typeof Element !== "undefined") {
+  Element.prototype.scrollIntoView = () => {};
+}
+
 // Tests make no network calls. One that needs a response stubs fetch itself.
 beforeEach(() => {
   vi.stubGlobal("fetch", () => {

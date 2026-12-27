@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Answer, fakeApi } from "../../test/fakeApi";
 import { renderApp } from "../../test/renderApp";
@@ -15,6 +15,11 @@ const RATES: Record<string, Answer> = {
   "GET /rates/daily?date=2026-12-18&base=CYP": [400, saved("daily-no-rate")],
 };
 const DOWN: Answer = [502, saved("latest-aed")];
+
+/** The rates of 18 December, as if they were published on another day. */
+function ratesOf(date: string, requestedDate = date) {
+  return JSON.stringify({ ...JSON.parse(saved("daily-friday")), date, requestedDate });
+}
 
 const day = () => screen.getByLabelText("Day");
 const press = (name: string) => screen.findByRole("button", { name });
@@ -77,19 +82,20 @@ describe("the rates by day page", () => {
     expect(screen.getByLabelText("Rates for 1 unit of")).toHaveValue("IDR");
   });
 
-  it("keeps the day, the base and the search while changing them", async () => {
+  it("keeps the base and the search while going to the previous day with rates", async () => {
     fakeApi({
       ...RATES,
-      "GET /rates/daily?date=2026-12-19&base=EUR": [200, saved("daily-friday")],
+      "GET /rates/daily?date=2026-12-17&base=EUR": [200, ratesOf("2026-12-17")],
     });
     const user = renderApp("/rates");
     await user.type(await screen.findByLabelText("Find a currency"), "gbp");
 
+    // Sunday already shows the rates of Friday 18 December.
     await user.click(await press("Previous day"));
-    expect(day()).toHaveValue("2026-12-19");
+    await waitFor(() => expect(day()).toHaveValue("2026-12-17"));
     expect(await codes()).toEqual(["GBP"]);
-    await user.click(await press("Previous day"));
-    await codes();
+    await user.click(await press("Next day"));
+    await waitFor(() => expect(day()).toHaveValue("2026-12-18"));
     await user.selectOptions(screen.getByLabelText("Rates for 1 unit of"), "IDR");
 
     expect(window.location.search).toBe("?date=2026-12-18&base=IDR");
@@ -97,17 +103,49 @@ describe("the rates by day page", () => {
     expect(await codes()).toEqual(["GBP"]);
   });
 
-  it("goes forward a day", async () => {
+  it("goes forward past a weekend, to the newest rates and no further", async () => {
+    vi.setSystemTime("2026-12-22T09:00:00Z");
     fakeApi({
       ...RATES,
-      "GET /rates/daily?date=2026-12-19&base=EUR": [200, saved("daily-friday")],
+      "GET /rates/daily?date=2026-12-21&base=EUR": [200, ratesOf("2026-12-21")],
+      "GET /rates/daily?date=2026-12-22&base=EUR": [200, ratesOf("2026-12-21", "2026-12-22")],
     });
     const user = renderApp("/rates?date=2026-12-18");
     await codes();
 
     await user.click(await press("Next day"));
 
-    expect(day()).toHaveValue("2026-12-19");
+    await waitFor(() => expect(day()).toHaveValue("2026-12-21"));
+    await waitFor(async () =>
+      expect(await press("Next day")).toHaveAttribute("aria-disabled", "true"),
+    );
+  });
+
+  it("forgets a step when another day is chosen before it is done", async () => {
+    const fetch = fakeApi(RATES);
+    const user = renderApp("/rates");
+    await codes();
+    let finish: (response: Response) => void = () => {};
+    fetch.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+
+    await user.click(await press("Previous day"));
+    expect(await press("Previous day")).toHaveAttribute("aria-disabled", "true");
+    fireEvent.change(day(), { target: { value: "1999-01-04" } });
+    finish(new Response(ratesOf("2026-12-17")));
+
+    expect(await screen.findByRole("rowheader", { name: /Greek Drachma/ })).toBeInTheDocument();
+    expect(day()).toHaveValue("1999-01-04");
+  });
+
+  it("shows why a step failed on the neighbouring day", async () => {
+    fakeApi({ ...RATES, "GET /rates/daily?date=2026-12-17&base=EUR": DOWN });
+    const user = renderApp("/rates?date=2026-12-18");
+    await codes();
+
+    await user.click(await press("Previous day"));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Reference rates are unavailable");
+    expect(day()).toHaveValue("2026-12-17");
   });
 
   it("accepts the base in the address in lower case", async () => {
@@ -190,10 +228,13 @@ describe("the rates by day page", () => {
     });
     renderApp("/rates?date=2026-12-18&base=QQQ");
 
-    await screen.findByRole("alert");
-    expect(screen.getByLabelText("Rates for 1 unit of")).toHaveAccessibleDescription(
-      "must be an ISO 4217 currency code",
-    );
+    const problem = "QQQ is not a currency. Choose one from the list";
+    expect(await screen.findByText(problem)).toBeInTheDocument();
+    const base = screen.getByLabelText("Rates for 1 unit of");
+    expect(base).toHaveAccessibleDescription(problem);
+    expect(within(base).getByRole("option", { name: "QQQ" })).toBeInTheDocument();
+    // The field already says it.
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("uses the euro when the base in the address is not a currency code", async () => {

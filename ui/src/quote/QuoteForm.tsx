@@ -99,36 +99,41 @@ export function QuoteForm({
           )}
         </Field>
       </div>
-      <div className="prices">
-        <Field label="Bid" error={errors.bid}>
-          {(control) => (
-            <input
-              {...control}
-              inputMode="decimal"
-              autoComplete="off"
-              value={bid}
-              onChange={(event) => {
-                clearError("bid");
-                setBid(event.target.value);
-              }}
-            />
-          )}
-        </Field>
-        <Field label="Ask" error={errors.ask}>
-          {(control) => (
-            <input
-              {...control}
-              inputMode="decimal"
-              autoComplete="off"
-              value={ask}
-              onChange={(event) => {
-                clearError("ask");
-                setAsk(event.target.value);
-              }}
-            />
-          )}
-        </Field>
-      </div>
+      <fieldset>
+        <legend>
+          Prices in {pair.quote} for 1 {pair.base}
+        </legend>
+        <div className="prices">
+          <Field label="Bid" error={errors.bid}>
+            {(control) => (
+              <input
+                {...control}
+                inputMode="decimal"
+                autoComplete="off"
+                value={bid}
+                onChange={(event) => {
+                  clearError("bid");
+                  setBid(event.target.value);
+                }}
+              />
+            )}
+          </Field>
+          <Field label="Ask" error={errors.ask}>
+            {(control) => (
+              <input
+                {...control}
+                inputMode="decimal"
+                autoComplete="off"
+                value={ask}
+                onChange={(event) => {
+                  clearError("ask");
+                  setAsk(event.target.value);
+                }}
+              />
+            )}
+          </Field>
+        </div>
+      </fieldset>
       <fieldset>
         <legend>Time of the quote</legend>
         <label className="choice">

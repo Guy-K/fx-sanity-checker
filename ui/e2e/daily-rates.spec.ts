@@ -25,7 +25,8 @@ test("a Sunday shows Friday's rates and says so", async ({ page }) => {
 test("the day and base can be changed, and stay after a reload", async ({ page }) => {
   await page.goto("/rates?date=2026-12-20");
   await page.getByRole("button", { name: "Previous day" }).click();
-  await page.getByRole("button", { name: "Previous day" }).click();
+  await expect(page.getByLabel("Day", { exact: true })).toHaveValue("2026-12-17");
+  await page.getByRole("button", { name: "Next day" }).click();
   await expect(page.getByLabel("Day", { exact: true })).toHaveValue("2026-12-18");
   await expect(page.getByRole("status")).toBeHidden();
   await page.getByLabel("Day", { exact: true }).fill("2004-01-05");
@@ -44,6 +45,14 @@ test("a base without a rate that day is explained", async ({ page }) => {
 
   await expect(page.getByRole("alert")).toHaveText("No reference rate for CYP on 2026-12-18");
   await expectUsablePage(page);
+});
+
+test("the column headings stay in view in a long table", async ({ page }) => {
+  await page.goto("/rates?date=2026-12-18");
+  await page.getByRole("rowheader", { name: /ZAR/ }).scrollIntoViewIfNeeded();
+  await page.mouse.wheel(0, 200);
+
+  await expect(page.getByRole("button", { name: "Rate for 1 EUR" })).toBeInViewport();
 });
 
 test("a day without rates is refused", async ({ page }) => {
