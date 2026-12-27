@@ -16,10 +16,12 @@ const SUMMARY = {
 interface CheckResultProps {
   quote: QuoteToCheck;
   result: QuoteCheckResult;
+  /** The form no longer has the quote that was checked. */
+  outdated: boolean;
 }
 
 /** Takes the focus when it appears, so a screen reader reads it, and scrolls into view on a phone. */
-export function CheckResult({ quote, result }: CheckResultProps) {
+export function CheckResult({ quote, result, outdated }: CheckResultProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   const limits = useQuery(quoteLimitsQuery(quote.pair));
   const found = new Set(result.findings.map(({ code }) => code));
@@ -39,6 +41,13 @@ export function CheckResult({ quote, result }: CheckResultProps) {
       <h2 id="result-heading" ref={heading} tabIndex={-1}>
         Result: <StatusBadge status={result.status} />
       </h2>
+      <div role="status">
+        {outdated && (
+          <p className="notice notice-warn">
+            The form has changed since this check. Check the quote again.
+          </p>
+        )}
+      </div>
       <p className="hint">
         {quote.pair.slice(0, 3)}/{quote.pair.slice(3)}, bid {formatRate(quote.bid)}, ask{" "}
         {formatRate(quote.ask)}

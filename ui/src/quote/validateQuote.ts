@@ -7,7 +7,7 @@ export interface QuoteInput {
   bid: string;
   ask: string;
   useCurrentTime: boolean;
-  /** The value of a `datetime-local` input, in the user's time zone. */
+  /** Such as 2026-12-24T09:30, in the user's time zone. */
   time: string;
 }
 

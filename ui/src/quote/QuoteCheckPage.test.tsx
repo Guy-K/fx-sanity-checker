@@ -1,8 +1,9 @@
-import { screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Answer, fakeApi } from "../../test/fakeApi";
 import { renderApp } from "../../test/renderApp";
 import { saved } from "../../test/respond";
+import { stubPhone } from "../../test/screenSize";
 
 const LATEST: Record<string, Answer> = { "GET /rates/latest?base=EUR": [200, saved("latest-eur")] };
 const RATES: Record<string, Answer> = {
@@ -11,6 +12,8 @@ const RATES: Record<string, Answer> = {
   "GET /quotes/limits?pair=EURUSD": [200, saved("limits-eurusd")],
 };
 const DOWN: Answer = [502, saved("latest-aed")];
+
+const OUTDATED = "The form has changed since this check. Check the quote again.";
 
 type User = ReturnType<typeof renderApp>;
 
@@ -186,11 +189,12 @@ describe("a check", () => {
     const user = renderApp();
     await fillPrices(user);
 
-    await user.click(screen.getByLabelText("Set the time myself"));
-    const time = screen.getByLabelText(/^Date and time/);
-    expect(time).not.toHaveValue("");
-    await user.clear(time);
-    await user.type(time, "2026-12-24T09:30:00");
+    await user.click(screen.getByLabelText("Set time"));
+    expect(screen.getByLabelText("Date")).not.toHaveValue("");
+    expect(screen.getByLabelText("Time")).not.toHaveValue("");
+    expect(screen.getByText(/^less than a minute ago, /)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-12-24" } });
+    fireEvent.change(screen.getByLabelText("Time"), { target: { value: "09:30" } });
     await check(user);
     await screen.findByRole("heading", { name: /WARN/ });
 
@@ -201,11 +205,11 @@ describe("a check", () => {
     const fetch = fakeApi({ ...RATES, "POST /quotes/check": [200, saved("check-pass")] });
     const user = renderApp();
     await fillPrices(user);
-    await user.click(screen.getByLabelText("Set the time myself"));
-    await user.clear(screen.getByLabelText(/^Date and time/));
+    await user.click(screen.getByLabelText("Set time"));
+    await user.clear(screen.getByLabelText("Date"));
 
-    await user.click(screen.getByLabelText("When I press Check quote"));
-    expect(screen.queryByLabelText(/^Date and time/)).not.toBeInTheDocument();
+    await user.click(screen.getByLabelText("Now"));
+    expect(screen.queryByLabelText("Date")).not.toBeInTheDocument();
     await check(user);
     await screen.findByRole("heading", { name: /PASS/ });
 
@@ -330,16 +334,50 @@ describe("a check", () => {
     expect(figure("Spread")).toHaveTextContent(/^1\.87 basis points$/);
   });
 
-  it("keeps showing what was checked while the form changes", async () => {
+  it("keeps showing what was checked while the form changes, and says it is outdated", async () => {
+    fakeApi({ ...RATES, "POST /quotes/check": [200, saved("check-pass")] });
+    const user = renderApp();
+    await fillPrices(user);
+    await check(user);
+    await screen.findByRole("heading", { name: /PASS/ });
+    expect(screen.queryByText(OUTDATED)).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Bid"), "9");
+
+    expect(screen.getByText("EUR/USD, bid 1.0694, ask 1.0696")).toBeInTheDocument();
+    expect(screen.getByText(OUTDATED)).toBeInTheDocument();
+    await check(user);
+    await waitFor(() => expect(screen.queryByText(OUTDATED)).not.toBeInTheDocument());
+  });
+
+  it("is outdated while the form has another pair, and not once the pair is back", async () => {
+    fakeApi({
+      ...RATES,
+      "GET /rates/cross?from=USD&to=EUR": [502, ""],
+      "POST /quotes/check": [200, saved("check-pass")],
+    });
+    const user = renderApp();
+    await fillPrices(user);
+    await check(user);
+    await screen.findByRole("heading", { name: /PASS/ });
+
+    await user.click(screen.getByRole("button", { name: "Swap currencies" }));
+    expect(screen.getByText(OUTDATED)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Swap currencies" }));
+
+    expect(screen.queryByText(OUTDATED)).not.toBeInTheDocument();
+  });
+
+  it("is outdated when the time of the quote was changed", async () => {
     fakeApi({ ...RATES, "POST /quotes/check": [200, saved("check-pass")] });
     const user = renderApp();
     await fillPrices(user);
     await check(user);
     await screen.findByRole("heading", { name: /PASS/ });
 
-    await user.type(screen.getByLabelText("Bid"), "9");
+    await user.click(screen.getByLabelText("Set time"));
 
-    expect(screen.getByText("EUR/USD, bid 1.0694, ask 1.0696")).toBeInTheDocument();
+    expect(screen.getByText(OUTDATED)).toBeInTheDocument();
   });
 
   it("cannot be sent twice while it is under way", async () => {
@@ -401,18 +439,34 @@ describe("a quote that cannot be checked", () => {
     expect(screen.getByLabelText("Quote currency")).toBeValid();
   });
 
-  it("marks a missing time", async () => {
-    fakeApi(RATES);
+  it.each(["Date", "Time"])("marks a missing %s", async (part) => {
+    const fetch = fakeApi(RATES);
     const user = renderApp();
     await fillPrices(user);
-    await user.click(screen.getByLabelText("Set the time myself"));
-    await user.clear(screen.getByLabelText(/^Date and time/));
+    await user.click(screen.getByLabelText("Set time"));
+    await user.clear(screen.getByLabelText(part));
+    expect(screen.queryByText(/ago, /)).not.toBeInTheDocument();
 
     await check(user);
 
-    expect(screen.getByLabelText(/^Date and time/)).toHaveAccessibleDescription(
-      "Enter the date and time of the quote",
-    );
+    const field = screen.getByLabelText(part);
+    expect(field).toHaveAccessibleDescription("Enter the date and time of the quote");
+    expect(field).toHaveFocus();
+    expect(posts(fetch)).toBe(0);
+  });
+
+  it("keeps the age of the entered time up to date", async () => {
+    fakeApi(RATES);
+    renderApp();
+    await screen.findByLabelText("Bid");
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    vi.setSystemTime(new Date(2026, 11, 27, 22, 0));
+
+    fireEvent.click(screen.getByLabelText("Set time"));
+    expect(screen.getByText(/^less than a minute ago, /)).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(3 * 60_000));
+
+    expect(screen.getByText(/^3 minutes ago, /)).toBeInTheDocument();
   });
 
   it("shows the field errors the service sends", async () => {
@@ -475,4 +529,43 @@ describe("a quote that cannot be checked", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(posts(fetch)).toBe(2);
   });
+});
+
+describe("on a phone", () => {
+  beforeEach(() => stubPhone());
+
+  it("shows the reference rate in the form, above the prices", async () => {
+    fakeApi(RATES);
+    renderApp();
+
+    const form = (await screen.findByLabelText("Bid")).closest("form");
+    const reference = screen.getByRole("region", { name: "Reference rate" });
+
+    expect(await within(reference).findByText("1 EUR = 1.0695 USD")).toBeInTheDocument();
+    expect(form).toContainElement(reference);
+    expect(reference.compareDocumentPosition(screen.getByLabelText("Bid"))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
+  it("starts with the latest rates folded", async () => {
+    fakeApi(RATES);
+    const user = renderApp();
+    const latest = await screen.findByRole("region", { name: "Latest rates" });
+    expect(within(latest).getByRole("group")).not.toHaveAttribute("open");
+
+    await user.click(within(latest).getByRole("heading", { name: "Latest rates" }));
+
+    expect(within(latest).getByRole("group")).toHaveAttribute("open");
+  });
+});
+
+it("shows the reference rate beside the form on a wide screen, with the latest rates open", async () => {
+  fakeApi(RATES);
+  renderApp();
+
+  const form = (await screen.findByLabelText("Bid")).closest("form");
+  expect(form).not.toContainElement(screen.getByRole("region", { name: "Reference rate" }));
+  const latest = screen.getByRole("region", { name: "Latest rates" });
+  expect(within(latest).getByRole("group")).toHaveAttribute("open");
 });

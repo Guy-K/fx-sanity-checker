@@ -7,6 +7,15 @@ async function checkPrices(page: Page, bid: string, ask: string) {
   await page.getByRole("button", { name: "Check quote" }).click();
 }
 
+/** They start folded on a phone. */
+async function openLatestRates(page: Page) {
+  const latest = page.getByRole("region", { name: "Latest rates" });
+  if (!(await latest.getByLabel("Find a currency").isVisible())) {
+    await latest.getByRole("heading", { name: "Latest rates" }).click();
+  }
+  return latest;
+}
+
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("1 EUR = 1.0695 USD")).toBeVisible();
@@ -35,9 +44,29 @@ test("a wide quote far from the reference fails with both reasons", async ({ pag
   await expectUsablePage(page);
 });
 
+test("a result is marked once the form no longer matches it", async ({ page }) => {
+  await checkPrices(page, "1.0694", "1.0696");
+  await expect(page.getByRole("heading", { name: "PASS" })).toBeVisible();
+
+  await page.getByLabel("Bid").fill("1.2");
+
+  await expect(page.getByText("The form has changed since this check")).toBeVisible();
+  await expectUsablePage(page);
+});
+
+test("the rate, the prices and the button fit on one phone screen", async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 839 });
+
+  await expect(page.getByText("1 EUR = 1.0695 USD")).toBeInViewport({ ratio: 1 });
+  await expect(page.getByLabel("Bid")).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: "Check quote" })).toBeInViewport({ ratio: 1 });
+});
+
 test("an old quote is a warning", async ({ page }) => {
-  await page.getByLabel("Set the time myself").check();
-  await page.getByLabel(/^Date and time/).fill("2026-01-05T09:30:00");
+  await page.getByLabel("Set time").check();
+  await page.getByLabel("Date", { exact: true }).fill("2026-01-05");
+  await page.getByLabel("Time", { exact: true }).fill("09:30");
+  await expect(page.getByText(/^\d+ days ago, /)).toBeVisible();
   await expectUsablePage(page);
   await checkPrices(page, "1.0694", "1.0696");
 
@@ -88,7 +117,7 @@ test("a check can be made with the keyboard alone", async ({ page }) => {
 });
 
 test("a pair chosen from the latest rates can be checked", async ({ page }) => {
-  const latest = page.getByRole("region", { name: "Latest rates" });
+  const latest = await openLatestRates(page);
   await latest.getByLabel("Rates for 1 unit of").selectOption("IDR");
   await expect(latest.getByRole("columnheader", { name: "Rate for 1 IDR" })).toBeVisible();
   await expectUsablePage(page);
@@ -103,6 +132,7 @@ test("a pair chosen from the latest rates can be checked", async ({ page }) => {
 });
 
 test("a search without a match says so", async ({ page }) => {
+  await openLatestRates(page);
   await page
     .getByLabel("Find a currency")
     .fill("a name that is much too long for a narrow phone screen");

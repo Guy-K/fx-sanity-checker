@@ -1,11 +1,11 @@
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { QuoteToCheck } from "../api/client";
 import type { FieldError } from "../api/schemas";
 import { CurrencySelect } from "../shared/CurrencySelect";
 import { Field } from "../shared/Field";
-import { localDateTime } from "./localDateTime";
 import type { Pair } from "./pair";
+import { enteredTime, NOW, QuoteTimeFields } from "./QuoteTimeFields";
 import { type QuoteErrors, type QuoteField, validateQuote } from "./validateQuote";
 
 interface QuoteFormProps {
@@ -15,10 +15,12 @@ interface QuoteFormProps {
   checking: boolean;
   /** Calls `onRefused` with the fields the service did not accept. */
   onCheck: (quote: QuoteToCheck, onRefused: (errors: readonly FieldError[]) => void) => void;
+  /** The user changed something in the form. A new pair is told through `onPairChange`. */
+  onEdit: () => void;
   id: string;
+  /** Shown between the currencies and the prices. */
+  children?: ReactNode;
 }
-
-const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 export function QuoteForm({
   currencies,
@@ -26,13 +28,14 @@ export function QuoteForm({
   onPairChange,
   checking,
   onCheck,
+  onEdit,
   id,
+  children,
 }: QuoteFormProps) {
   const form = useRef<HTMLFormElement>(null);
   const [bid, setBid] = useState("");
   const [ask, setAsk] = useState("");
-  const [useCurrentTime, setUseCurrentTime] = useState(true);
-  const [time, setTime] = useState("");
+  const [quoteTime, setQuoteTime] = useState(NOW);
   const [errors, setErrors] = useState<QuoteErrors>({});
 
   function clearError(field: QuoteField) {
@@ -55,7 +58,10 @@ export function QuoteForm({
     if (checking) {
       return;
     }
-    const checked = validateQuote({ ...pair, bid, ask, useCurrentTime, time }, new Date());
+    const checked = validateQuote(
+      { ...pair, bid, ask, useCurrentTime: quoteTime.useCurrentTime, time: enteredTime(quoteTime) },
+      new Date(),
+    );
     if ("errors" in checked) {
       showErrors(checked.errors);
       return;
@@ -67,7 +73,7 @@ export function QuoteForm({
   }
 
   return (
-    <form className="card" id={id} ref={form} onSubmit={submit} noValidate>
+    <form className="card" id={id} ref={form} onSubmit={submit} onChange={onEdit} noValidate>
       <h2>Quote</h2>
       <div className="pair">
         <Field label="Base currency">
@@ -86,7 +92,7 @@ export function QuoteForm({
           aria-label="Swap currencies"
           onClick={() => changePair({ base: pair.quote, quote: pair.base })}
         >
-          ⇄
+          <span aria-hidden="true">⇄</span>
         </button>
         <Field label="Quote currency" error={errors.pair}>
           {(control) => (
@@ -99,6 +105,7 @@ export function QuoteForm({
           )}
         </Field>
       </div>
+      {children}
       <fieldset>
         <legend>
           Prices in {pair.quote} for 1 {pair.base}
@@ -134,49 +141,14 @@ export function QuoteForm({
           </Field>
         </div>
       </fieldset>
-      <fieldset>
-        <legend>Time of the quote</legend>
-        <label className="choice">
-          <input
-            type="radio"
-            name="time"
-            checked={useCurrentTime}
-            onChange={() => {
-              clearError("timestamp");
-              setUseCurrentTime(true);
-            }}
-          />
-          When I press Check quote
-        </label>
-        <label className="choice">
-          <input
-            type="radio"
-            name="time"
-            checked={!useCurrentTime}
-            onChange={() => {
-              setTime(localDateTime(new Date()));
-              setUseCurrentTime(false);
-            }}
-          />
-          Set the time myself
-        </label>
-        {!useCurrentTime && (
-          <Field label={`Date and time (${TIME_ZONE})`} error={errors.timestamp}>
-            {(control) => (
-              <input
-                {...control}
-                type="datetime-local"
-                step="1"
-                value={time}
-                onChange={(event) => {
-                  clearError("timestamp");
-                  setTime(event.target.value);
-                }}
-              />
-            )}
-          </Field>
-        )}
-      </fieldset>
+      <QuoteTimeFields
+        value={quoteTime}
+        onChange={(changed) => {
+          clearError("timestamp");
+          setQuoteTime(changed);
+        }}
+        error={errors.timestamp}
+      />
       <button type="submit" className="primary" aria-disabled={checking}>
         {checking ? "Checking…" : "Check quote"}
       </button>

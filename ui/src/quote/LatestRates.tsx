@@ -8,6 +8,7 @@ import { Field } from "../shared/Field";
 import { formatDate } from "../shared/format";
 import { Loading } from "../shared/Loading";
 import { RatesTable } from "../shared/RatesTable";
+import { useIsPhone } from "../shared/useIsPhone";
 import type { Pair } from "./pair";
 
 interface LatestRatesProps {
@@ -16,22 +17,29 @@ interface LatestRatesProps {
 }
 
 export function LatestRates({ currencies, onUse }: LatestRatesProps) {
+  const isPhone = useIsPhone();
+  // Folded at first on a phone, where the table is several screens long.
+  const [open, setOpen] = useState(!isPhone);
   const [base, setBase] = useState("EUR");
   const [arrangement, setArrangement] = useState(DEFAULT_ARRANGEMENT);
   return (
-    <section className="card" aria-labelledby="latest-heading">
-      <h2 id="latest-heading">Latest rates</h2>
-      <Field label="Rates for 1 unit of">
-        {(control) => (
-          <CurrencySelect
-            control={control}
-            currencies={currencies}
-            value={base}
-            onChange={setBase}
-          />
-        )}
-      </Field>
-      <Rates base={base} onUse={onUse} arrangement={arrangement} onArrange={setArrangement} />
+    <section aria-labelledby="latest-heading">
+      <details className="card" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+        <summary>
+          <h2 id="latest-heading">Latest rates</h2>
+        </summary>
+        <Field label="Rates for 1 unit of">
+          {(control) => (
+            <CurrencySelect
+              control={control}
+              currencies={currencies}
+              value={base}
+              onChange={setBase}
+            />
+          )}
+        </Field>
+        <Rates base={base} onUse={onUse} arrangement={arrangement} onArrange={setArrangement} />
+      </details>
     </section>
   );
 }
