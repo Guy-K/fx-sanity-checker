@@ -16,6 +16,8 @@
   --fail-tint: light-dark(#fdeaea, #3b1a1a);
   /* The smallest comfortable size for a finger. */
   --tap: 2.75rem;
+  /* In px at most, so that larger text does not also lose room to larger margins. */
+  --edge: min(1rem, 16px);
   background: var(--page);
   color: var(--text);
   font-family: system-ui, sans-serif;
@@ -31,7 +33,7 @@
 body {
   margin: 0 auto;
   max-width: 68rem;
-  padding: 1rem;
+  padding: var(--edge);
 }
 
 h1,
@@ -148,7 +150,13 @@ button.primary[aria-disabled="true"] {
 
 [aria-invalid="true"] {
   border-color: var(--fail);
-  border-width: 2px;
+  /* A thicker border would make it taller than the field next to it. */
+  box-shadow: inset 0 0 0 1px var(--fail);
+}
+
+/* Otherwise a date is taller than a button once the text is larger. */
+::-webkit-datetime-edit-fields-wrapper {
+  padding-block: 0;
 }
 
 .card {
@@ -157,7 +165,7 @@ button.primary[aria-disabled="true"] {
   border-radius: 0.5rem;
   display: grid;
   gap: 0.75rem;
-  padding: 1rem;
+  padding: var(--edge);
 }
 
 .result {
@@ -231,11 +239,15 @@ nav a[aria-current="page"] {
 
 .day,
 .steps {
-  align-items: start;
   display: grid;
   gap: 0.75rem;
 }
 
+.day {
+  align-items: start;
+}
+
+/* Not aligned to the start: both buttons are as tall as the one with the longer text. */
 .steps {
   grid-template-columns: 1fr 1fr;
 }
@@ -305,9 +317,9 @@ summary {
   display: flex;
   justify-content: space-between;
   /* The whole top of the card can be tapped. */
-  margin: -1rem;
+  margin: calc(-1 * var(--edge));
   min-height: calc(var(--tap) + 0.5rem);
-  padding: 0 1rem;
+  padding: 0 var(--edge);
 }
 
 summary::-webkit-details-marker {
@@ -332,6 +344,7 @@ summary::after {
 }
 
 details.card {
+  container-type: inline-size;
   gap: 0;
 }
 
@@ -345,7 +358,14 @@ details::details-content {
   align-items: start;
   display: grid;
   gap: 0.75rem;
-  grid-template-columns: 1fr 1fr;
+  /* Below each other where a price such as 0.00004247 and the space around it would not fit. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.4em + 1.1rem), 1fr));
+}
+
+/* More room for the content, because these are next to each other on a phone. */
+.prices input,
+.entered-time input {
+  padding-inline: 0.5rem;
 }
 
 fieldset {
@@ -409,8 +429,8 @@ fieldset {
   align-items: start;
   display: grid;
   gap: 0.75rem;
-  /* Below each other where the date would not fit. */
-  grid-template-columns: repeat(auto-fit, minmax(8.75rem, 1fr));
+  /* Below each other where the date would not fit. In em, so that it follows the text size. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5em), 1fr));
   margin: 0.75rem 0 0.25rem;
 }
 
@@ -565,8 +585,41 @@ fieldset {
 .rates th + th,
 .rates td {
   font-variant-numeric: tabular-nums;
-  padding-left: 0.75rem;
+  padding-left: 0.5rem;
   text-align: right;
+}
+
+/*
+ * On the narrowest phones, or with larger text, the action goes below the rate. In em, so that it
+ * follows the text.
+ */
+@container (width < 17em) {
+  .rates tr {
+    border-top: 1px solid var(--line);
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+
+  .rates thead tr {
+    border-top: 0;
+  }
+
+  .rates tr > * {
+    border-top: 0;
+  }
+
+  .rates tr > :first-child {
+    grid-row: 1 / 3;
+  }
+
+  .rates tr > :last-child {
+    grid-column: 2;
+    padding-top: 0;
+  }
+
+  .rates thead tr > :last-child {
+    padding: 0;
+  }
 }
 
 .visually-hidden {
@@ -606,13 +659,9 @@ fieldset {
     grid-template-columns: 1fr 1fr;
   }
 
-  .day {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .steps {
-    /* Level with the date, below its label. */
-    margin-top: 1.75rem;
+  .daily,
+  .quote-check > form {
+    container-type: inline-size;
   }
 
   .quote-check > form {
@@ -621,9 +670,24 @@ fieldset {
 
   .rates .code {
     display: inline-block;
-    width: 3.5rem;
+    width: 3.5em;
+  }
+}
+
+/* The buttons go next to the date only where their text fits on one line. */
+@container (width >= 36em) {
+  .day {
+    grid-template-columns: 1fr 1fr;
   }
 
+  .steps {
+    /* Level with the date, below its label, at any text size. */
+    margin-top: calc(1lh + 0.25rem);
+  }
+}
+
+/* Next to each other only where the labels and the common names fit. In em, for larger text. */
+@container (width >= 27em) {
   .pair {
     align-items: start;
     grid-template-columns: 1fr auto 1fr;
@@ -635,7 +699,7 @@ fieldset {
 
   .swap {
     grid-row: 1;
-    /* Level with the two selects, below their labels. */
-    margin-top: 1.75rem;
+    /* Level with the two selects, below their labels, at any text size. */
+    margin-top: calc(1lh + 0.25rem);
   }
 }

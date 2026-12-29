@@ -2,6 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 const FRANKFURTER = "http://localhost:18081";
 const SERVICE = "http://localhost:18080";
+const LAYOUT = "layout.spec.ts";
 
 // Uses a browser that is already on the machine, when this names one.
 const executablePath = process.env.CHROMIUM_PATH;
@@ -17,10 +18,16 @@ export default defineConfig({
     ...(executablePath === undefined ? {} : { launchOptions: { executablePath } }),
   },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    { name: "phone", use: { ...devices["Pixel 7"] } },
+    // Goes through the screen sizes itself.
+    { name: "layout", testMatch: LAYOUT, use: { ...devices["Desktop Chrome"] } },
+    { name: "desktop", testIgnore: LAYOUT, use: { ...devices["Desktop Chrome"] } },
+    { name: "phone", testIgnore: LAYOUT, use: { ...devices["Pixel 7"] } },
     // The narrowest screen that pages are expected to work on (WCAG 2.2, 1.4.10).
-    { name: "narrow phone", use: { ...devices["Pixel 7"], viewport: { width: 320, height: 640 } } },
+    {
+      name: "narrow phone",
+      testIgnore: LAYOUT,
+      use: { ...devices["Pixel 7"], viewport: { width: 320, height: 640 } },
+    },
   ],
   webServer: [
     {

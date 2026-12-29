@@ -206,7 +206,7 @@ Added on 25 Dec 2026, after the interview version. The loop in section 4 applies
 | Test strength | Stryker at 70% on the UI's logic, which is every `.ts` file in `ui/src` (from U2) | The PIT limit |
 | Browser tests | Playwright with axe accessibility checks (from U3), with a stand-in for Frankfurter | A real browser, still no outside network |
 | Styling | Plain CSS, light and dark | No extra dependency |
-| Screen sizes | Every function works from 320 px wide up. No sideways scrolling, and every control is at least 44 px each way | Guy asked for this on 25 Dec 2026. The browser tests run each page on a desktop, a phone and a 320 px screen |
+| Screen sizes | Every function works from 320 px wide up. No sideways scrolling, and every control is at least 44 px each way | Guy asked for this on 25 Dec 2026. The browser tests run each page on a desktop, a phone and a 320 px screen. Layout tests go through ten widths and larger text, and compare positions: nothing cut off, overlapping, or out of line with its neighbour |
 
 Dependencies are added in the step that first uses them, at exact versions.
 
@@ -220,5 +220,6 @@ Dependencies are added in the step that first uses them, at exact versions.
 | U6 | Rates-by-day page, with the CSV download | Phase 2 passes end to end |
 | U7 | Limits display, after M5's per-pair limits | Each figure is shown against the limit that applied to it |
 | U8 | Review of the finished pages on a phone and a desktop (added on 27 Dec 2026) | The faults it found are fixed and tested, and Guy has chosen between the options where there was more than one |
+| U9 | Layout tests for every page, at ten widths and with larger text (added on 29 Dec 2026) | They run in the `e2e` CI job, each kind of mistake is shown to make them fail, and the faults they found are fixed |
 
 ECB rates are not published at weekends or on TARGET holidays. Frankfurter answers such a date with the last published day and that day's date, so the page must show both dates.
