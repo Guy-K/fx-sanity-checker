@@ -43,7 +43,7 @@ export function DailyRatesPage() {
   }
 
   return (
-    <section className="card" aria-labelledby="daily-heading">
+    <section className="card daily" aria-labelledby="daily-heading">
       <title>Rates by day – FX Rate Sanity Checker</title>
       <h2 id="daily-heading">Rates by day</h2>
       <div className="day">
