@@ -18,13 +18,23 @@ interface LatestRatesProps {
 
 export function LatestRates({ currencies, onUse }: LatestRatesProps) {
   const isPhone = useIsPhone();
-  // Folded at first on a phone, where the table is several screens long.
-  const [open, setOpen] = useState(!isPhone);
+  // Folded on a phone, where the table is several screens long, until the user chooses.
+  const [chosen, setChosen] = useState<boolean>();
+  const open = chosen ?? !isPhone;
   const [base, setBase] = useState("EUR");
   const [arrangement, setArrangement] = useState(DEFAULT_ARRANGEMENT);
   return (
     <section aria-labelledby="latest-heading">
-      <details className="card" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <details
+        className="card"
+        open={open}
+        onToggle={(event) => {
+          // It also fires after a change of screen width, which is not a choice.
+          if (event.currentTarget.open !== open) {
+            setChosen(event.currentTarget.open);
+          }
+        }}
+      >
         <summary>
           <h2 id="latest-heading">Latest rates</h2>
         </summary>

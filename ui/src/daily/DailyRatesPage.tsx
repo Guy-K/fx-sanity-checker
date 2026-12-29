@@ -112,7 +112,8 @@ function useDaySteps(day: string, today: string, enabled: boolean) {
 
   return {
     hasPrevious: enabled && !isPending && published > FIRST_DAY,
-    hasNext: enabled && !isPending && published < newest,
+    // Until the newest day is known, the step could end on a weekend.
+    hasNext: enabled && !isPending && !latest.isPending && published < newest,
     previous: (onDay: (day: string) => void) => go(-1, onDay),
     next: (onDay: (day: string) => void) => go(1, onDay),
     /** Forgets a step that is under way, for when the user has chosen something else. */

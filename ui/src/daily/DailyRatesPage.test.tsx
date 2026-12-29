@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Answer, fakeApi } from "../../test/fakeApi";
 import { renderApp } from "../../test/renderApp";
@@ -120,6 +120,26 @@ describe("the rates by day page", () => {
     await waitFor(async () =>
       expect(await press("Next day")).toHaveAttribute("aria-disabled", "true"),
     );
+  });
+
+  it("does not go forward before the newest rates are known", async () => {
+    let finish: (response: Response) => void = () => {};
+    const fetch = fakeApi(RATES);
+    const answer = fetch.getMockImplementation();
+    fetch.mockImplementation((url, init) =>
+      String(url).includes("date=2026-12-20")
+        ? new Promise((resolve) => (finish = resolve))
+        : (answer?.(url, init) ?? Promise.reject()),
+    );
+    renderApp("/rates?date=2026-12-18");
+    await codes();
+    expect(await press("Next day")).toHaveAttribute("aria-disabled", "true");
+
+    await act(async () => finish(new Response(saved("daily-sunday"))));
+
+    // Friday 18 December has the newest rates, so there is still nothing to go to.
+    expect(await press("Next day")).toHaveAttribute("aria-disabled", "true");
+    expect(await press("Previous day")).toHaveAttribute("aria-disabled", "false");
   });
 
   it("forgets a step when another day is chosen before it is done", async () => {

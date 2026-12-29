@@ -41,6 +41,8 @@ test("a wide quote far from the reference fails with both reasons", async ({ pag
     /WARN.*Spread is wider/,
     /FAIL.*Mid deviates/,
   ]);
+  await expect(page.getByText("Spread is wider")).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText("Mid deviates")).toBeInViewport({ ratio: 1 });
   await expectUsablePage(page);
 });
 

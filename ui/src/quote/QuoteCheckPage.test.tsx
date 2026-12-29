@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Answer, fakeApi } from "../../test/fakeApi";
 import { renderApp } from "../../test/renderApp";
 import { saved } from "../../test/respond";
-import { stubPhone } from "../../test/screenSize";
+import { stubPhone, stubScreen } from "../../test/screenSize";
 
 const LATEST: Record<string, Answer> = { "GET /rates/latest?base=EUR": [200, saved("latest-eur")] };
 const RATES: Record<string, Answer> = {
@@ -546,6 +546,25 @@ describe("on a phone", () => {
     expect(reference.compareDocumentPosition(screen.getByLabelText("Bid"))).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
+  });
+
+  it("folds the latest rates with the width of the screen, until the user chooses", async () => {
+    const screenSize = stubScreen(true);
+    fakeApi(RATES);
+    const user = renderApp();
+    const latest = await screen.findByRole("region", { name: "Latest rates" });
+    const fold = within(latest).getByRole("group");
+
+    act(() => screenSize.resize(false));
+    expect(fold).toHaveAttribute("open");
+    act(() => screenSize.resize(true));
+    expect(fold).not.toHaveAttribute("open");
+    await user.click(within(latest).getByRole("heading", { name: "Latest rates" }));
+    await waitFor(() => expect(fold).toHaveAttribute("open"));
+    act(() => screenSize.resize(false));
+    act(() => screenSize.resize(true));
+
+    expect(fold).toHaveAttribute("open");
   });
 
   it("starts with the latest rates folded", async () => {
