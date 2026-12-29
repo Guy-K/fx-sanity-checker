@@ -27,3 +27,29 @@ export function dayProblem(day: string, today: string): string | undefined {
   }
   return day > today ? "Choose today or an earlier day" : undefined;
 }
+
+/** Gives the last day with rates, up to and including the asked day. */
+export type PublishedOn = (day: string) => Promise<string>;
+
+/** The last day with rates before this one, which has rates itself. */
+export function previousDayWithRates(day: string, publishedOn: PublishedOn): Promise<string> {
+  return publishedOn(addDays(day, -1));
+}
+
+/** The first day with rates after this one. The caller knows that `newest` is later and has them. */
+export async function nextDayWithRates(
+  day: string,
+  newest: string,
+  publishedOn: PublishedOn,
+): Promise<string> {
+  let next = addDays(day, 1);
+  // Weekends never have rates, so only a holiday costs an extra call.
+  while (next < newest && (isWeekend(next) || (await publishedOn(next)) !== next)) {
+    next = addDays(next, 1);
+  }
+  return next;
+}
+
+function isWeekend(day: string): boolean {
+  return new Date(day).getUTCDay() % 6 === 0;
+}

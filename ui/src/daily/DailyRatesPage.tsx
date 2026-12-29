@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { ApiError } from "../api/client";
@@ -9,8 +9,16 @@ import { CurrencySelect } from "../shared/CurrencySelect";
 import { ErrorNotice } from "../shared/ErrorNotice";
 import { Field } from "../shared/Field";
 import { formatDate } from "../shared/format";
+import { Loading } from "../shared/Loading";
 import { RatesTable } from "../shared/RatesTable";
-import { addDays, dayProblem, FIRST_DAY, todayUtc } from "./day";
+import {
+  addDays,
+  dayProblem,
+  FIRST_DAY,
+  nextDayWithRates,
+  previousDayWithRates,
+  todayUtc,
+} from "./day";
 import { downloadText } from "./downloadText";
 import { ratesCsv } from "./ratesCsv";
 
@@ -26,9 +34,11 @@ export function DailyRatesPage() {
   const baseInAddress = (params.get("base") ?? "").toUpperCase();
   const base = CURRENCY_CODE.test(baseInAddress) ? baseInAddress : DEFAULT_BASE;
   const problem = dayProblem(day, today);
+  const steps = useDaySteps(day, today, problem === undefined);
 
   /** Replaces the address, so that Back leaves the page and does not go through every day. */
   function show(changed: { date?: string; base?: string }) {
+    steps.cancel();
     setParams({ date: day, base, ...changed }, { replace: true });
   }
 
@@ -52,13 +62,13 @@ export function DailyRatesPage() {
         <div className="steps">
           <StepButton
             label="Previous day"
-            blocked={problem !== undefined || day === FIRST_DAY}
-            onStep={() => show({ date: addDays(day, -1) })}
+            blocked={!steps.hasPrevious}
+            onStep={() => steps.previous((date) => show({ date }))}
           />
           <StepButton
             label="Next day"
-            blocked={problem !== undefined || day === today}
-            onStep={() => show({ date: addDays(day, 1) })}
+            blocked={!steps.hasNext}
+            onStep={() => steps.next((date) => show({ date }))}
           />
         </div>
       </div>
@@ -73,6 +83,42 @@ export function DailyRatesPage() {
       )}
     </section>
   );
+}
+
+type Step = -1 | 1;
+
+/** Steps to the nearest day with its own rates, so past weekends and holidays. */
+function useDaySteps(day: string, today: string, enabled: boolean) {
+  const client = useQueryClient();
+  const shown = useQuery({ ...dailyRatesQuery(day, DEFAULT_BASE), enabled });
+  const latest = useQuery({ ...dailyRatesQuery(today, DEFAULT_BASE), enabled });
+  const published = shown.data?.date ?? day;
+  const newest = latest.data?.date ?? today;
+
+  const { mutate, reset, isPending } = useMutation({
+    mutationFn: (step: Step) => {
+      const publishedOn = async (asked: string) =>
+        (await client.fetchQuery(dailyRatesQuery(asked, DEFAULT_BASE))).date;
+      return step === -1
+        ? previousDayWithRates(published, publishedOn)
+        : nextDayWithRates(published, newest, publishedOn);
+    },
+  });
+
+  /** After a failure it shows the neighbouring day, where the user sees why and can try again. */
+  function go(step: Step, onDay: (day: string) => void) {
+    mutate(step, { onSuccess: onDay, onError: () => onDay(addDays(published, step)) });
+  }
+
+  return {
+    hasPrevious: enabled && !isPending && published > FIRST_DAY,
+    // Until the newest day is known, the step could end on a weekend.
+    hasNext: enabled && !isPending && !latest.isPending && published < newest,
+    previous: (onDay: (day: string) => void) => go(-1, onDay),
+    next: (onDay: (day: string) => void) => go(1, onDay),
+    /** Forgets a step that is under way, for when the user has chosen something else. */
+    cancel: reset,
+  };
 }
 
 interface StepButtonProps {
@@ -103,13 +149,14 @@ function DayRates({ day, base, onBaseChange, arrangement, onArrange }: DayRatesP
   const euro = useQuery(dailyRatesQuery(day, DEFAULT_BASE));
   const { data, error, refetch } = useQuery(dailyRatesQuery(day, base));
   const currencies = new Set([DEFAULT_BASE, base, ...Object.keys(euro.data?.rates ?? {})]);
-  const baseProblem =
-    error instanceof ApiError
-      ? error.fieldErrors.find(({ field }) => field === "base")?.message
-      : undefined;
+  const unknownBase =
+    error instanceof ApiError && error.fieldErrors.some(({ field }) => field === "base");
   return (
     <>
-      <Field label="Rates for 1 unit of" error={baseProblem}>
+      <Field
+        label="Rates for 1 unit of"
+        error={unknownBase ? `${base} is not a currency. Choose one from the list` : undefined}
+      >
         {(control) => (
           <CurrencySelect
             control={control}
@@ -120,8 +167,10 @@ function DayRates({ day, base, onBaseChange, arrangement, onArrange }: DayRatesP
         )}
       </Field>
       {data && <Rates daily={data} arrangement={arrangement} onArrange={onArrange} />}
-      {!data && error && <ErrorNotice error={error} onRetry={() => void refetch()} />}
-      {!data && !error && <p>Loading the rates…</p>}
+      {!data && error && !unknownBase && (
+        <ErrorNotice error={error} onRetry={() => void refetch()} />
+      )}
+      {!data && !error && <Loading label="Loading the rates…" lines={12} />}
     </>
   );
 }

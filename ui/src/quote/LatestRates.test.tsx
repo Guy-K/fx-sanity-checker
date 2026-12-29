@@ -61,6 +61,17 @@ describe("the latest rates", () => {
     expect(rows(region).map((row) => row?.slice(0, 3))).toEqual(codes);
   });
 
+  it("says how many currencies are listed", async () => {
+    fakeApi(RATES);
+    const user = renderApp();
+    const region = await latestRates();
+    expect(region.getByText("29 currencies")).toBeInTheDocument();
+
+    await user.type(region.getByLabelText("Find a currency"), "dollar");
+
+    expect(region.getByText("6 of 29 currencies")).toBeInTheDocument();
+  });
+
   it("says so when no currency matches", async () => {
     fakeApi(RATES);
     const user = renderApp();

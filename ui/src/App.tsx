@@ -1,5 +1,6 @@
 import { NavLink, Route, Routes } from "react-router";
 import { DailyRatesPage } from "./daily/DailyRatesPage";
+import { NotFoundPage } from "./NotFoundPage";
 import { QuoteCheckPage } from "./quote/QuoteCheckPage";
 
 export function App() {
@@ -20,6 +21,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<QuoteCheckPage />} />
           <Route path="/rates" element={<DailyRatesPage />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
     </>

@@ -1,6 +1,6 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
-import { addDays, dayProblem, todayUtc } from "./day";
+import { describe, expect, it, vi } from "vitest";
+import { addDays, dayProblem, nextDayWithRates, previousDayWithRates, todayUtc } from "./day";
 
 const TODAY = "2026-12-25";
 
@@ -35,4 +35,35 @@ describe("addDays", () => {
 
 it("todayUtc uses the service's time zone", () => {
   expect(todayUtc(new Date("2026-12-25T23:30:00-05:00"))).toBe("2026-12-26");
+});
+
+describe("stepping between days with rates", () => {
+  // Friday 25 December is a holiday, and so is Monday 28 December here.
+  const PUBLISHED = ["2026-12-23", "2026-12-24", "2026-12-29", "2026-12-30"];
+  const service = () =>
+    vi.fn(async (day: string) => PUBLISHED.findLast((published) => published <= day) ?? "");
+
+  it.each([
+    ["2026-12-30", "2026-12-29"],
+    ["2026-12-29", "2026-12-24"],
+    ["2026-12-24", "2026-12-23"],
+  ])("goes back from %s to %s", async (day, previous) => {
+    expect(await previousDayWithRates(day, service())).toBe(previous);
+  });
+
+  it.each([
+    ["2026-12-23", "2026-12-24"],
+    ["2026-12-24", "2026-12-29"],
+    ["2026-12-29", "2026-12-30"],
+  ])("goes forward from %s to %s", async (day, next) => {
+    expect(await nextDayWithRates(day, "2026-12-30", service())).toBe(next);
+  });
+
+  it("asks the service about working days only, and not about the newest day", async () => {
+    const publishedOn = service();
+
+    await nextDayWithRates("2026-12-24", "2026-12-29", publishedOn);
+
+    expect(publishedOn.mock.calls).toEqual([["2026-12-25"], ["2026-12-28"]]);
+  });
 });

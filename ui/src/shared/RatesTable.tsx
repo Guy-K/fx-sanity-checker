@@ -25,6 +25,7 @@ export function RatesTable({
   action,
 }: RatesTableProps) {
   const rows = arrangeRates(rates, arrangement);
+  const total = Object.keys(rates).length;
   const sort = { arrangement, onArrange };
   return (
     <>
@@ -40,6 +41,10 @@ export function RatesTable({
           />
         )}
       </Field>
+      {/* Tells a screen reader what a search did. */}
+      <p className="hint" aria-live="polite">
+        {rows.length === total ? total : `${rows.length} of ${total}`} currencies
+      </p>
       {rows.length === 0 ? (
         <p>No currency matches “{arrangement.search}”.</p>
       ) : (

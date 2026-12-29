@@ -3,6 +3,8 @@ import { useState } from "react";
 import { ApiError, checkQuote } from "../api/client";
 import { latestRatesQuery } from "../api/queries";
 import { ErrorNotice } from "../shared/ErrorNotice";
+import { Loading } from "../shared/Loading";
+import { useIsPhone } from "../shared/useIsPhone";
 import { CheckResult } from "./CheckResult";
 import { LatestRates } from "./LatestRates";
 import type { Pair } from "./pair";
@@ -15,6 +17,15 @@ const CHECK_BASE = "EUR";
 const FORM_ID = "quote-form";
 
 export function QuoteCheckPage() {
+  return (
+    <>
+      <title>FX Rate Sanity Checker</title>
+      <QuoteCheckLoader />
+    </>
+  );
+}
+
+function QuoteCheckLoader() {
   const { data, error, refetch } = useQuery(latestRatesQuery(CHECK_BASE));
   if (data) {
     return <QuoteCheck currencies={[CHECK_BASE, ...Object.keys(data.rates)].sort()} />;
@@ -22,38 +33,48 @@ export function QuoteCheckPage() {
   if (error) {
     return <ErrorNotice error={error} onRetry={() => void refetch()} />;
   }
-  return <p>Loading currencies…</p>;
+  return <Loading label="Loading currencies…" lines={10} />;
 }
 
 function QuoteCheck({ currencies }: { currencies: readonly string[] }) {
   const [pair, setPair] = useState<Pair>({ base: "EUR", quote: "USD" });
+  const [edited, setEdited] = useState(false);
+  const isPhone = useIsPhone();
   const check = useMutation({ mutationFn: checkQuote });
 
   return (
     <div className="quote-check">
-      <title>FX Rate Sanity Checker</title>
       <QuoteForm
         id={FORM_ID}
         currencies={currencies}
         pair={pair}
         onPairChange={setPair}
         checking={check.isPending}
-        onCheck={(quote, onRefused) =>
+        onEdit={() => setEdited(true)}
+        onCheck={(quote, onRefused) => {
+          setEdited(false);
           check.mutate(quote, {
             onError: (error) => {
               if (error instanceof ApiError) {
                 onRefused(error.fieldErrors);
               }
             },
-          })
-        }
-      />
+          });
+        }}
+      >
+        {isPhone && <ReferenceRate pair={pair} inForm />}
+      </QuoteForm>
       <div className="answers">
         {check.isError && <ErrorNotice error={check.error} onRetry={resubmit} />}
         {check.isSuccess && (
-          <CheckResult key={check.submittedAt} quote={check.variables} result={check.data} />
+          <CheckResult
+            key={check.submittedAt}
+            quote={check.variables}
+            result={check.data}
+            outdated={edited || check.variables.pair !== pair.base + pair.quote}
+          />
         )}
-        <ReferenceRate pair={pair} />
+        {!isPhone && <ReferenceRate pair={pair} />}
       </div>
       <LatestRates
         currencies={currencies}

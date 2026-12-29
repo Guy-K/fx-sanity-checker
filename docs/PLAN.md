@@ -219,5 +219,6 @@ Dependencies are added in the step that first uses them, at exact versions.
 | U5 | Back end: rates for a date and base, for example `GET /api/v1/rates/daily?date=2026-12-18&base=EUR` | `./mvnw -B verify` and PIT pass; dates before 4 Jan 1999 and in the future are 400 |
 | U6 | Rates-by-day page, with the CSV download | Phase 2 passes end to end |
 | U7 | Limits display, after M5's per-pair limits | Each figure is shown against the limit that applied to it |
+| U8 | Review of the finished pages on a phone and a desktop (added on 27 Dec 2026) | The faults it found are fixed and tested, and Guy has chosen between the options where there was more than one |
 
 ECB rates are not published at weekends or on TARGET holidays. Frankfurter answers such a date with the last published day and that day's date, so the page must show both dates.
