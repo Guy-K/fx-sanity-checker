@@ -7,6 +7,7 @@ export function stubScreen(isPhone: boolean) {
   vi.stubGlobal("matchMedia", matchMedia);
   return {
     matchMedia,
+    query,
     resize(toPhone: boolean) {
       query.matches = toPhone;
       query.dispatchEvent(new Event("change"));
